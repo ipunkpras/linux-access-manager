@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.3
+- Add one-command quickstart bootstrap to install and immediately launch LAM.
+- Document quickstart usage and root-execution security considerations.
+- Include quickstart in automated Bash syntax validation.
+
 ## v2.2.2
 - Resolve the launcher path when invoked through a symlink.
 - Restore terminal cursor visibility during cleanup and menu exits.

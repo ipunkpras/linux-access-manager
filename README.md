@@ -1,6 +1,16 @@
-# Linux Access Manager (LAM) v2.2.2
+# Linux Access Manager (LAM) v2.2.3
 
 Standalone Bash TUI for managing local Linux users, groups, LAM-managed role membership, sudoers policy, audit logs, and system information.
+
+## Quick start
+
+Install and launch LAM with one command:
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/ipunkpras/linux-access-manager/main/lam-quickstart.sh)"
+```
+
+The quickstart downloads the installer, checks its Bash syntax, installs the current `main` branch build, and launches the TUI. It requires root privileges, `curl`, and `unzip`. Review the bootstrap and installer scripts before running them as root. The `main` branch is mutable; for production, use a reviewed release/tag and checksum-pinned artifacts.
 
 ## Features
 - List, inspect, create, edit and delete local users.
@@ -15,11 +25,13 @@ Standalone Bash TUI for managing local Linux users, groups, LAM-managed role mem
 - Bash 4+.
 - Root privileges for account and sudoers operations.
 - Standard Linux account utilities: getent, id, useradd, usermod, userdel, groupadd, gpasswd and passwd.
-- curl and unzip for the installer. The installer does not install OS packages.
+- curl and unzip for installation. The installer does not install OS packages.
 - visudo is required to generate and validate the managed sudoers policy.
 
-## Installation
-Review the installer before executing it:
+## Manual installation
+
+Review and run the installer:
+
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/ipunkpras/linux-access-manager/main/install.sh
 less install.sh
@@ -27,7 +39,7 @@ sudo bash install.sh
 sudo lam
 ```
 
-The installer downloads the selected branch archive (default: main), validates required source files and Bash syntax, stages the application under /opt, and installs /usr/local/bin/lam. To install from another branch, set LAM_REF before running the installer.
+The installer downloads the selected branch archive (default: main), validates required source files and Bash syntax, stages the application under /opt, and installs /usr/local/bin/lam. To select another branch, set `LAM_REF` before running the installer.
 
 ## Installed locations
 
@@ -57,6 +69,7 @@ Role changes affect only LAM's five managed groups. Review generated command pat
 
 ## Validation
 Run:
+
 ```bash
 bash tests/syntax-check.sh
 ```
