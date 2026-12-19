@@ -62,6 +62,15 @@ lam_rbac_manifest_record() {
   awk -F '\t' -v g="$group" '$1==g {print $2 "\t" $3; found=1} END{if(!found) exit 1}' "$LAM_RBAC_MANIFEST"
 }
 
+lam_rbac_metadata_paths_secure() {
+  [[ -d /etc/lam && ! -L /etc/lam && "$(stat -c '%U:%G:%a' /etc/lam 2>/dev/null)" == "root:root:755" ]] || {
+    lam_error "/etc/lam must be a root-owned directory with mode 0755."; return 1;
+  }
+  [[ -d /etc/lam/rbac && ! -L /etc/lam/rbac && "$(stat -c '%U:%G:%a' /etc/lam/rbac 2>/dev/null)" == "root:root:700" ]] || {
+    lam_error "/etc/lam/rbac must be a root-owned directory with mode 0700."; return 1;
+  }
+}
+
 lam_rbac_manifest_structure_valid() {
   local group gid role expected
   awk -F '\t' '
@@ -77,9 +86,8 @@ lam_rbac_manifest_structure_valid() {
 
 lam_rbac_validate_manifest() {
   local role group description actions record gid recorded_gid recorded_role
-  [[ ! -L /etc/lam && ! -L /etc/lam/rbac && ! -L "$LAM_RBAC_MANIFEST" ]] || {
-    lam_error "RBAC metadata path must not be a symlink."; return 1;
-  }
+  lam_rbac_metadata_paths_secure || return 1
+  [[ ! -L "$LAM_RBAC_MANIFEST" ]] || { lam_error "RBAC ownership manifest must not be a symlink."; return 1; }
   [[ -r "$LAM_RBAC_MANIFEST" && "$(stat -c '%U:%G:%a' "$LAM_RBAC_MANIFEST" 2>/dev/null)" == "root:root:600" ]] || {
     lam_error "RBAC is not initialized or its ownership manifest permissions are unsafe."; return 1;
   }
@@ -253,7 +261,7 @@ lam_rbac_health_check() {
   if [[ -f "$LAM_RBAC_ROLES_FILE" && ! -L "$LAM_RBAC_ROLES_FILE" && "$(stat -c '%U:%G:%a' "$LAM_RBAC_ROLES_FILE" 2>/dev/null)" == "root:root:644" ]]; then
     printf '[ OK ] Role registry is root-owned mode 0644.\n'
   else printf '[FAIL] Role registry ownership/mode is unsafe.\n'; status=1; fi
-  if [[ -r "$LAM_RBAC_MANIFEST" && ! -L "$LAM_RBAC_MANIFEST" && "$(stat -c '%U:%G:%a' "$LAM_RBAC_MANIFEST" 2>/dev/null)" == "root:root:600" ]]; then
+  if lam_rbac_metadata_paths_secure && [[ -r "$LAM_RBAC_MANIFEST" && ! -L "$LAM_RBAC_MANIFEST" && "$(stat -c '%U:%G:%a' "$LAM_RBAC_MANIFEST" 2>/dev/null)" == "root:root:600" ]]; then
     printf '[ OK ] Ownership manifest is root-owned mode 0600.\n'
     lam_rbac_manifest_structure_valid || status=1
   else printf '[FAIL] Ownership manifest is missing or has unsafe permissions.\n'; status=1; fi
@@ -302,9 +310,8 @@ lam_rbac_health_check() {
 lam_rbac_repair() {
   local role group description actions record old_gid old_role gid tmp candidate
   lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; repair stopped."; return 1; }
-  [[ ! -L /etc/lam && ! -L /etc/lam/rbac && ! -L "$LAM_RBAC_MANIFEST" ]] || {
-    lam_error "RBAC metadata path must not be a symlink."; return 1;
-  }
+  lam_rbac_metadata_paths_secure || return 1
+  [[ ! -L "$LAM_RBAC_MANIFEST" ]] || { lam_error "RBAC ownership manifest must not be a symlink."; return 1; }
   [[ -r "$LAM_RBAC_MANIFEST" && "$(stat -c '%U:%G:%a' "$LAM_RBAC_MANIFEST" 2>/dev/null)" == "root:root:600" ]] || {
     lam_error "Cannot repair without a secure ownership manifest."; return 1;
   }
