@@ -349,11 +349,23 @@ lam_delete_user() {
     lam_confirm "Are you absolutely sure you want to continue?" || { lam_info "Cancelled."; return 0; }
   fi
   printf '\n'
-  getent passwd "$username"
-  id "$username"
-  lam_confirm "Permanently delete user '$username'?" || { lam_info "Cancelled."; return; }
-  ui_menu "HOME DIRECTORY" "Keep home directory" "Delete home directory and mail spool" || return 0
+  local delete_gid delete_gecos delete_home delete_shell delete_primary
+  IFS=: read -r _ _ selected_uid delete_gid delete_gecos delete_home delete_shell <<< "$selected_record"
+  delete_primary=$(getent group "$delete_gid" | cut -d: -f1)
+  printf "\n%s\n" "USER DELETION REVIEW"
+  printf "%s\n" "----------------------------------------------"
+  printf "  Username       : %s\n" "$username"
+  printf "  UID            : %s\n" "$selected_uid"
+  printf "  Category       : %s\n" "$category"
+  printf "  Primary group  : %s\n" "${delete_primary:-$delete_gid}"
+  printf "  Home directory : %s\n" "$delete_home"
+  printf "  Login shell    : %s\n" "$delete_shell"
+  printf "\n%s\n" "Choose what to do with the home directory:"
+  ui_menu "HOME DIRECTORY" "Keep home directory" "Delete home directory and mail spool" || { lam_info "Deletion cancelled."; return 0; }
   choice=$UI_RESULT
+  printf "\n  Planned action : %s\n" "$([[ $choice == 1 ]] && printf "Delete account and home directory/mail spool" || printf "Delete account only; preserve home directory")"
+  lam_warn "Files owned by this user outside the home directory will not be removed."
+  lam_confirm "Permanently delete account '$username'?" || { lam_info "Deletion cancelled."; return 0; }
   if (( choice == 1 )); then
     userdel -r "$username" || { lam_audit "USER_DELETE" "$username" "FAILED"; return 1; }
   else
