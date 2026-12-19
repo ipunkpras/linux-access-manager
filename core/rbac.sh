@@ -90,7 +90,17 @@ lam_rbac_validate_manifest() {
   [[ ! -L /etc/lam && ! -L /etc/lam/rbac && ! -L "$LAM_RBAC_MANIFEST" ]] || { lam_error "RBAC metadata path must not be a symlink."; return 1; }
   [[ -r "$LAM_RBAC_MANIFEST" && "$(stat -c '%U:%G:%a' "$LAM_RBAC_MANIFEST" 2>/dev/null)" == "root:root:600" ]] || { lam_error "RBAC is not initialized or its ownership manifest permissions are unsafe."; return 1; }
   lam_rbac_manifest_structure_valid || return 1
-  while IFS=
+  while IFS="$(printf '\011')" read -r role group description actions; do
+    record=$(lam_rbac_manifest_record "$group") || { lam_error "Untracked role group exists in registry: $group"; return 1; }
+    IFS="$(printf '\011')" read -r recorded_gid recorded_role <<< "$record"
+    gid=$(getent group "$group" | cut -d: -f3)
+    [[ -n "$gid" && "$gid" == "$recorded_gid" && "$recorded_role" == "$role" ]] || {
+      lam_error "RBAC drift: group '$group' is missing or its GID/role differs from the ownership manifest."
+      return 1
+    }
+  done < <(lam_rbac_roles)
+  return 0
+}
 
 lam_rbac_build_sudoers_candidate() {
   local tmp role group description actions scope owner unit action helper alias super_group
