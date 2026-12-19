@@ -37,51 +37,8 @@ lam_confirm() {
   [[ "$answer" =~ ^[Yy]$ ]]
 }
 
-lam_migrate_legacy_role_groups() {
-  local entry old_group new_group members username gid primary_users
-  local -a mappings=(
-    "lam-super-admins:$LAM_ADMIN_GROUP"
-    "lam-admins:$LAM_RESTRICTED_GROUP"
-    "lam-operators:$LAM_OPERATOR_GROUP"
-    "lam-readonly:$LAM_READONLY_GROUP"
-  )
-  for entry in "${mappings[@]}"; do
-    old_group="${entry%%:*}"
-    new_group="${entry#*:}"
-    lam_group_exists "$old_group" || continue
-    lam_group_exists "$new_group" || groupadd "$new_group" || lam_die "Unable to create managed group: $new_group"
-    members=$(getent group "$old_group" | awk -F: '{print $4}')
-    if [[ -n "$members" ]]; then
-      local IFS=','
-      for username in $members; do
-        [[ -n "$username" ]] || continue
-        usermod -aG "$new_group" "$username" || lam_die "Could not migrate $username from $old_group to $new_group"
-      done
-    fi
-    gid=$(getent group "$old_group" | cut -d: -f3)
-    primary_users=$(getent passwd | awk -F: -v gid="$gid" '$4==gid {print $1}')
-    if [[ -n "$primary_users" ]]; then
-      lam_warn "Legacy group $old_group retained because it is a primary group for: $(tr '\n' ' ' <<< "$primary_users")"
-      continue
-    fi
-    if [[ -z "$(getent group "$old_group" | awk -F: '{print $4}')" ]]; then
-      groupdel "$old_group" || lam_warn "Could not remove empty legacy group $old_group."
-    fi
-  done
-}
-
-lam_ensure_role_groups() {
-  local group
-  for group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_READONLY_GROUP"; do
-    if ! lam_group_exists "$group"; then
-      groupadd "$group" || lam_die "Unable to create managed group: $group"
-    fi
-  done
-  lam_migrate_legacy_role_groups
-  if lam_group_exists "lam-developers" || lam_group_exists "lam-dtc-developers"; then
-    lam_warn "Developer role is no longer managed by LAM. Legacy developer group(s) and memberships are retained for manual review; no users were removed."
-  fi
-}
+# Legacy role-group migration is intentionally not automatic.
+# Initialization and repair are implemented in core/rbac.sh and require explicit review.
 
 lam_json_escape() {
   local value="${1-}" out='' char code hex i
