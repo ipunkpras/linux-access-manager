@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 
 lam_select_user() {
-  local prompt="${1:-Username}" input username min uid gecos home shell
-  local -a candidates=()
+  local prompt="${1:-Username}" input username min uid gecos home shell query="" display
+  local -a candidates=() names=() full_names=() visible=()
 
   min=$(lam_uid_min)
   while IFS=: read -r username _ uid _ gecos home shell; do
@@ -10,6 +10,7 @@ lam_select_user() {
     (( uid >= min )) || continue
     [[ "$shell" != */nologin && "$shell" != */false ]] || continue
     candidates+=("$username")
+    full_names+=("${gecos%%,*}")
   done < <(getent passwd)
 
   if (("${#candidates[@]}" == 0)); then
@@ -17,34 +18,48 @@ lam_select_user() {
     return 1
   fi
 
-  local display
-  display=$(printf '%-5s %-22s %s\n' "NO." "USERNAME" "FULL NAME")
-  display+=$'\n-----------------------------------------------'
-  local index=0
-  for username in "${candidates[@]}"; do
-    gecos=$(getent passwd "$username" | cut -d: -f5 | cut -d, -f1)
-    display+=$(printf '\n%-5s %-22s %s' "$((index+1))" "$username" "$gecos")
-    ((index+=1))
-  done
-  ui_finder "AVAILABLE USERS" "$display" 2
+  while true; do
+    names=()
+    visible=()
+    display=$(printf '%-5s %-22s %s\\n' "NO." "USERNAME" "FULL NAME")
+    display+=$'\\n-----------------------------------------------'
+    local index=0
+    for username in "${candidates[@]}"; do
+      gecos="${full_names[$index]}"
+      if [[ -z "$query" || "${username,,} ${gecos,,}" == *"${query,,}"* ]]; then
+        names+=("$username")
+        visible+=("$index")
+        display+=$(printf '\\n%-5s %-22s %s' "${#names[@]}" "$username" "$gecos")
+      fi
+      ((index+=1))
+    done
 
-  ui_prompt "$prompt (username/number; :q to cancel)" input || return 1
-  [[ -n "$input" ]] || { lam_warn "Username cannot be empty."; return 1; }
+    ui_clear
+    ui_header
+    printf '\\n  %s%s%s\\n' "$UI_BOLD" "AVAILABLE USERS" "$UI_RESET"
+    printf '%s\\n' "$display"
+    if (("${#names[@]}" == 0)); then
+      printf '\\n  %s%sNo matching users. Try another search.%s\\n' "$UI_DIM" "$UI_MUTED" "$UI_RESET"
+    else
+      printf '\\n  %s%s%d user(s) available%s\\n' "$UI_DIM" "$UI_MUTED" "${#names[@]}" "$UI_RESET"
+    fi
+    printf '\\n'
+    read -r -p "Search or select (number/username; :q=cancel): " input || return 1
+    case "$input" in :q|:Q|:back|:BACK|:cancel|:CANCEL) return 1 ;; esac
+    if [[ -z "$input" ]]; then query=""; continue; fi
 
-  # Exact matches are accepted only when present in the displayed candidate list.
-  for username in "${candidates[@]}"; do
-    if [[ "$input" == "$username" ]]; then
-      SELECTED_USER="$username"
+    for username in "${names[@]}"; do
+      if [[ "${input,,}" == "${username,,}" ]]; then
+        SELECTED_USER="$username"
+        return 0
+      fi
+    done
+    if [[ "$input" =~ ^[0-9]+$ ]] && (( input >= 1 && input <= ${#names[@]} )); then
+      SELECTED_USER="${names[$((input-1))]}"
       return 0
     fi
+    query="$input"
   done
-  if [[ "$input" =~ ^[0-9]+$ ]] && (( input >= 1 && input <= ${#candidates[@]} )); then
-    SELECTED_USER="${candidates[$((input-1))]}"
-    return 0
-  fi
-
-  lam_warn "User '$input' does not exist or is not in the displayed list."
-  return 1
 }
 
 
