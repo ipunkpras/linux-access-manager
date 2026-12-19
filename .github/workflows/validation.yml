@@ -1,0 +1,28 @@
+name: LAM validation
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  bash-and-version-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Bash syntax
+        run: bash tests/syntax-check.sh
+      - name: Validate canonical version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < VERSION)"
+          launcher_version="$(sed -n 's/^LAM_VERSION="\([^"]*\)"$/\1/p' lam | head -n 1)"
+          test -n "$version"
+          test "$launcher_version" = "$version"
+          grep -q 'SOURCE_REF="' lam-quickstart.sh
+          ! grep -q 'PENDING_SOURCE_REF' lam-quickstart.sh
+          echo "Validated LAM version: $version"
+      - name: Validate installer is a single-source wrapper
+        run: |
+          grep -q 'lam-quickstart.sh' install.sh
+          ! grep -q 'APP_VERSION=' install.sh

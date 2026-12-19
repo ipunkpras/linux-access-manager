@@ -2,7 +2,7 @@
 # LAM Quickstart bootstrap. Version is read from the pinned source.
 set -Eeuo pipefail
 IFS=$'\n\t'
-SOURCE_REF="PENDING_SOURCE_REF"
+SOURCE_REF="3e7657c6248810619480f256ea42562fa2c4e437"
 REPO="ipunkpras/linux-access-manager"
 ARCHIVE_URL="https://github.com/$REPO/archive/$SOURCE_REF.tar.gz"
 INSTALL_DIR="/opt/linux-access-manager"
@@ -48,6 +48,6 @@ if ! mv -Tf -- "$LINK_TMP" "$BIN_LINK"; then
   die "Could not activate command symlink; previous version restored."
 fi
 say "Installed version: $APP_VERSION"
-say "Previous version backup: ${BACKUP:-none}"
+if (( HAD_OLD )); then say "Previous installation backup: $BACKUP"; fi
 say "Launching LAM..."
-exec "$BIN_LINK"
+"$BIN_LINK"
