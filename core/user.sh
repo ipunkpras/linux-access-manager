@@ -21,29 +21,29 @@ lam_select_user() {
   while true; do
     names=()
     visible=()
-    display=$(printf '%-5s %-22s %s\\n' "NO." "USERNAME" "FULL NAME")
-    display+=$'\\n-----------------------------------------------'
+    display=$(printf '%-5s %-22s %s\n' "NO." "USERNAME" "FULL NAME")
+    display+=$'\n-----------------------------------------------'
     local index=0
     for username in "${candidates[@]}"; do
       gecos="${full_names[$index]}"
       if [[ -z "$query" || "${username,,} ${gecos,,}" == *"${query,,}"* ]]; then
         names+=("$username")
         visible+=("$index")
-        display+=$(printf '\\n%-5s %-22s %s' "${#names[@]}" "$username" "$gecos")
+        display+=$(printf '\n%-5s %-22s %s' "${#names[@]}" "$username" "$gecos")
       fi
       ((index+=1))
     done
 
     ui_clear
     ui_header
-    printf '\\n  %s%s%s\\n' "$UI_BOLD" "AVAILABLE USERS" "$UI_RESET"
-    printf '%s\\n' "$display"
+    printf '\n  %s%s%s\n' "$UI_BOLD" "AVAILABLE USERS" "$UI_RESET"
+    printf '%s\n' "$display"
     if (("${#names[@]}" == 0)); then
-      printf '\\n  %s%sNo matching users. Try another search.%s\\n' "$UI_DIM" "$UI_MUTED" "$UI_RESET"
+      printf '\n  %s%sNo matching users. Try another search.%s\n' "$UI_DIM" "$UI_MUTED" "$UI_RESET"
     else
-      printf '\\n  %s%s%d user(s) available%s\\n' "$UI_DIM" "$UI_MUTED" "${#names[@]}" "$UI_RESET"
+      printf '\n  %s%s%d user(s) available%s\n' "$UI_DIM" "$UI_MUTED" "${#names[@]}" "$UI_RESET"
     fi
-    printf '\\n'
+    printf '\n'
     read -r -p "Search or select (number/username; :q=cancel): " input || return 1
     case "$input" in :q|:Q|:back|:BACK|:cancel|:CANCEL) return 1 ;; esac
     if [[ -z "$input" ]]; then query=""; continue; fi
