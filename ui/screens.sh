@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 
 ui_dashboard() {
-  local users groups admins operators roles
+  local users groups admins operators roles admin_group operator_group
   users=$(lam_count_human_users)
   groups=$(lam_count_groups)
-  admins=$(lam_count_group_members "$LAM_ADMIN_GROUP")
-  operators=$(lam_count_group_members "$LAM_OPERATOR_GROUP")
+  admin_group=$(lam_role_group super-admin || printf '%s' "$LAM_ADMIN_GROUP")
+  operator_group=$(lam_role_group operator || printf '%s' "$LAM_OPERATOR_GROUP")
+  admins=$(lam_count_group_members "$admin_group")
+  operators=$(lam_count_group_members "$operator_group")
   roles=$(lam_rbac_roles | awk -F '\t' 'END {print NR+0}' || printf 0)
 
   printf '\n  %sOVERVIEW%s\n\n' "$UI_BOLD" "$UI_RESET"
