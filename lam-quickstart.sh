@@ -2,7 +2,7 @@
 # LAM Quickstart bootstrap. Source is pinned to a reviewed commit.
 set -Eeuo pipefail
 IFS=$'\n\t'
-SOURCE_REF="a0dfc03c0de4b8e8d39c9e9389b74049b9c4b5d3"
+SOURCE_REF="471f2c806598f411b49a99598eafc5b7a091a8ce"
 REPO="ipunkpras/linux-access-manager"
 ARCHIVE_URL="https://github.com/$REPO/archive/$SOURCE_REF.tar.gz"
 INSTALL_DIR="/opt/linux-access-manager"
