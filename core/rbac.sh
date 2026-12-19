@@ -85,8 +85,8 @@ lam_generate_sudoers() {
         done
         operator_commands+=("$systemctl status $unit" "$systemctl restart $unit")
       done
-      [[ -x "$LAM_SERVICE_ADMIN_HELPER" ]] && admin_commands+=("$LAM_USER_SERVICE_ADMIN_HELPER *")
-      [[ -x "$LAM_SERVICE_OPERATOR_HELPER" ]] && operator_commands+=("$LAM_USER_SERVICE_OPERATOR_HELPER *")
+      [[ -x "$LAM_SERVICE_ADMIN_HELPER" ]] && admin_commands+=("$LAM_SERVICE_ADMIN_HELPER *")
+      [[ -x "$LAM_SERVICE_OPERATOR_HELPER" ]] && operator_commands+=("$LAM_SERVICE_OPERATOR_HELPER *")
       alias_admin=$(IFS=', '; printf '%s' "${admin_commands[*]}")
       alias_operator=$(IFS=', '; printf '%s' "${operator_commands[*]}")
       printf '\nCmnd_Alias LAM_ADMIN_CMDS = %s\n' "$alias_admin"

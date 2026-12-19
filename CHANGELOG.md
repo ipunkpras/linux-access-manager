@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.5.1
+- Fix stale user-service helper variable references in sudoers generation that prevented LAM startup.
+
+
 ## v2.5.0
 - Add dual-scope discovery for system services and active-user-manager services.
 - Add root-owned registry for attached system/user services with legacy user-registry compatibility.
