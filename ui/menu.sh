@@ -12,9 +12,9 @@ ui_menu() {
     printf '\n%s\n' "$title"
     for i in "${!options[@]}"; do printf '  %d) %s\n' "$((i+1))" "${options[$i]}"; done
     printf '  0) Back\n'
-    read -r -p "Select: " key || return 1
+    read -r -p "Select: " key || { UI_RESULT=-1; return 0; }
     [[ "$key" =~ ^[0-9]+$ ]] || return 1
-    (( key == 0 )) && return 1
+    if (( key == 0 )); then UI_RESULT=-1; return 0; fi
     (( key >= 1 && key <= ${#options[@]} )) || return 1
     UI_RESULT=$((key-1))
     return 0
@@ -52,14 +52,15 @@ ui_menu() {
             *) ;;
           esac
         else
+          UI_RESULT=-1
           printf '\033[?25h'
-          return 1
+          return 0
         fi
         ;;
       k|K) (( selected > 0 )) && selected=$((selected-1)) ;;
       j|J) (( selected < ${#options[@]}-1 )) && selected=$((selected+1)) ;;
       '') UI_RESULT=$selected; printf '\033[?25h'; return 0 ;;
-      q|Q) printf '\033[?25h'; return 1 ;;
+      q|Q) UI_RESULT=-1; printf '\033[?25h'; return 0 ;;
     esac
 
     if (( selected != old_selected )); then
