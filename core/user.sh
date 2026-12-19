@@ -1,11 +1,46 @@
 #!/usr/bin/env bash
 
 lam_select_user() {
-  local prompt="${1:-Username}" username
-  ui_prompt "$prompt" username
-  [[ -n "$username" ]] || { lam_warn "Username cannot be empty."; return 1; }
-  lam_user_exists "$username" || { lam_warn "User '$username' does not exist."; return 1; }
-  SELECTED_USER="$username"
+  local prompt="${1:-Username}" input username min uid gecos home shell
+  local -a candidates=()
+
+  min=$(lam_uid_min)
+  while IFS=: read -r username _ uid _ gecos home shell; do
+    [[ "$uid" =~ ^[0-9]+$ ]] || continue
+    (( uid >= min )) || continue
+    candidates+=("$username")
+  done < <(getent passwd)
+
+  printf '\\n%s\\n' "Available users:"
+  if (("${#candidates[@]}" == 0)); then
+    lam_warn "No regular user accounts found (UID_MIN=$min)."
+    return 1
+  fi
+
+  printf '%-5s %-22s %s\\n' "NO." "USERNAME" "FULL NAME"
+  printf '%s\\n' '-----------------------------------------------'
+  local index=0
+  for username in "${candidates[@]}"; do
+    gecos=$(getent passwd "$username" | cut -d: -f5 | cut -d, -f1)
+    printf '%-5s %-22s %s\\n' "$((index+1))" "$username" "$gecos"
+    ((index+=1))
+  done
+
+  ui_prompt "$prompt (enter username or number)" input
+  [[ -n "$input" ]] || { lam_warn "Username cannot be empty."; return 1; }
+
+  # Prefer an exact username match; otherwise interpret numeric input as a list index.
+  if lam_user_exists "$input"; then
+    SELECTED_USER="$input"
+    return 0
+  fi
+  if [[ "$input" =~ ^[0-9]+$ ]] && (( input >= 1 && input <= ${#candidates[@]} )); then
+    SELECTED_USER="${candidates[$((input-1))]}"
+    return 0
+  fi
+
+  lam_warn "User '$input' does not exist or is not in the displayed list."
+  return 1
 }
 
 lam_list_users() {
