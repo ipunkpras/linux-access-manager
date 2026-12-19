@@ -28,7 +28,7 @@ Purge does NOT delete Linux users, groups, passwords, SSH keys, home directories
 
 - `/opt/linux-access-manager`
 - `/usr/local/bin/lam`
-- `/usr/local/libexec/lam-user-service*`
+- `/usr/local/libexec/lam-service`, `/usr/local/libexec/lam-service-admin`, `/usr/local/libexec/lam-service-operator`
 - `/usr/local/sbin/lam-purge`
 - `/var/lib/lam/installed-files.sha256`
 - `/etc/lam/services.tsv`
