@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Linux Access Manager v2.7.0 - Native Bash TUI
+# Linux Access Manager v2.7.1 - Native Bash TUI
 set -Eeuo pipefail
 IFS=$'\n\t'
 
@@ -8,7 +8,7 @@ if [[ ${1:-} == --purge ]]; then
   shift
   exec /usr/local/sbin/lam-purge "$@"
 fi
-if [[ ${1:-} == --readonly ]] && { LAM_READONLY=1; shift; }
+if [[ ${1:-} == --readonly ]]; then LAM_READONLY=1; shift; fi
 LAM_READONLY="${LAM_READONLY:-0}"
 export LAM_READONLY
 if [[ ${1:-} == --check-installation ]]; then
