@@ -56,7 +56,15 @@ ui_access_screen() {
   local data
   while true; do
     ui_menu "ACCESS CONTROL" \
-      "Assign role to user" "View role groups and sudoers policy" "Discover and attach system/user services" "List attached services" "Detach a managed service" "Regenerate/validate sudoers policy" "Initialize/repair managed RBAC" || return 0
+      "Assign role to user" \
+      "View role groups and sudoers policy" \
+      "Discover and attach system/user services" \
+      "List attached services" \
+      "Detach a managed service" \
+      "RBAC Initialization" \
+      "RBAC Health Check" \
+      "RBAC Configuration Repair" \
+      "Regenerate/validate sudoers policy" || return 0
     case "$UI_RESULT" in
       -1) return 0 ;;
       0) ui_clear; ui_header; lam_role_menu; ui_pause ;;
@@ -64,8 +72,24 @@ ui_access_screen() {
       2) ui_clear; ui_header; lam_service_attach; ui_pause ;;
       3) data=$(lam_service_list); ui_finder "ATTACHED SERVICES" "$data" 1 ;;
       4) ui_clear; ui_header; lam_service_detach; ui_pause ;;
-      5) ui_clear; ui_header; lam_generate_sudoers && lam_success "Policy validated and refreshed."; ui_pause ;;
-      6) ui_clear; ui_header; lam_ensure_role_groups && lam_generate_sudoers && lam_success "Managed role groups and sudoers policy initialized/validated."; ui_pause ;;
+      5)
+        ui_clear; ui_header
+        printf '%s\n' "RBAC INITIALIZATION REVIEW"
+        printf '%s\n' "----------------------------------------------"
+        lam_rbac_initialization_plan
+        printf '\nThis action creates only missing, unowned role groups and records their ownership. It does not migrate legacy groups or assign users.\n'
+        if lam_confirm "Initialize managed RBAC?"; then lam_rbac_initialize; else lam_info "Initialization cancelled."; fi
+        ui_pause
+        ;;
+      6) data=$(lam_rbac_health_check); printf '%s\n' "$data"; ui_pause ;;
+      7)
+        ui_clear; ui_header
+        printf '%s\n' "RBAC CONFIGURATION REPAIR"
+        printf '%s\n' "This repairs only groups recorded in the ownership manifest and rebuilds the managed sudoers policy."
+        lam_confirm "Repair managed RBAC configuration?" && lam_rbac_repair || lam_info "Repair cancelled or no changes made."
+        ui_pause
+        ;;
+      8) ui_clear; ui_header; lam_rbac_validate_manifest && lam_generate_sudoers && lam_success "Policy validated and refreshed."; ui_pause ;;
     esac
   done
 }
