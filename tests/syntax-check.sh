@@ -12,5 +12,7 @@ grep -q 'ui_finder()' "$ROOT/ui/menu.sh" || { echo "Reusable finder missing"; fa
 grep -q 'REGULAR USERS' "$ROOT/ui/screens.sh" || { echo "Account finder integration missing"; failed=1; }
 grep -q 'AVAILABLE USERS' "$ROOT/core/user.sh" || { echo "User selector finder integration missing"; failed=1; }
 grep -q 'AVAILABLE GROUPS' "$ROOT/core/group.sh" || { echo "Group selector finder integration missing"; failed=1; }
+grep -q 'ui_finder "AVAILABLE USERS"' "$ROOT/core/user.sh" || { echo "User selector finder missing"; failed=1; }
+grep -q 'ui_finder "AVAILABLE GROUPS"' "$ROOT/core/group.sh" || { echo "Group selector finder missing"; failed=1; }
 if (( failed )); then exit 1; fi
 echo "All Bash syntax and lifecycle checks passed."
