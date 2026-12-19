@@ -112,3 +112,30 @@ ui_pause() {
   printf '\n'
   read -r -p "Press Enter to continue..." _ || true
 }
+
+# Reusable, case-insensitive finder for long read-only output screens.
+# The first N lines are retained as table/header context.
+ui_finder() {
+  local title="$1" data="$2" header_lines="${3:-2}" query=""
+  [[ "$header_lines" =~ ^[0-9]+$ ]] || header_lines=0
+  if [[ ! -t 0 ]]; then printf '%s\n' "$data"; return 0; fi
+  while true; do
+    ui_clear
+    ui_header
+    printf '\n  %s%s%s\n' "$UI_BOLD" "$title" "$UI_RESET"
+    ui_finder_render "$data" "$header_lines" "$query"
+    printf '\n'
+    read -r -p "Find text (case-insensitive; Enter=all; :q=back): " query || return 0
+    case "$query" in :q|:Q|:back|:BACK) return 0 ;; esac
+  done
+}
+ui_finder_filter() {
+  local data="$1" header_lines="$2" query="$3"
+  awk -v h="$header_lines" -v q="$query" 'NR <= h || q == "" || index(tolower($0), tolower(q)) > 0' <<< "$data"
+}
+ui_finder_render() {
+  local data="$1" header_lines="$2" query="$3" count
+  count=$(ui_finder_filter "$data" "$header_lines" "$query" | awk -v h="$header_lines" 'NR>h{n++} END{print n+0}')
+  ui_finder_filter "$data" "$header_lines" "$query"
+  printf '\n  %sMatching rows: %s%s\n' "$UI_MUTED" "$count" "$UI_RESET"
+}
