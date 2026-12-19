@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 
 lam_select_user() {
-  local prompt="${1:-Username}" input username min uid gecos home shell
-  local -a candidates=()\n  local display=""
+  local prompt="${1:-Username}" input username min uid gecos home shell display=""
+  local -a candidates=()
 
   min=$(lam_uid_min)
   while IFS=: read -r username _ uid _ gecos home shell; do
@@ -18,10 +18,18 @@ lam_select_user() {
   fi
 
   display=$(printf '%-5s %-22s %s\n' "NO." "USERNAME" "FULL NAME")
-  display+=
+  display+=$'\n-----------------------------------------------'
+  local index=0
+  for username in "${candidates[@]}"; do
+    gecos=$(getent passwd "$username" | cut -d: -f5 | cut -d, -f1)
+    display+=$(printf '\n%-5s %-22s %s' "$((index+1))" "$username" "$gecos")
+    ((index+=1))
+  done
+  ui_finder "AVAILABLE USERS" "$display" 2
+
+  ui_prompt "$prompt (username/number; :q to cancel)" input || return 1
   [[ -n "$input" ]] || { lam_warn "Username cannot be empty."; return 1; }
 
-  # Exact matches are accepted only when present in the displayed candidate list.
   for username in "${candidates[@]}"; do
     if [[ "$input" == "$username" ]]; then
       SELECTED_USER="$username"
