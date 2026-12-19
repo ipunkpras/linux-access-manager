@@ -2,7 +2,7 @@
 # LAM Quickstart bootstrap. Version is read from the pinned source.
 set -Eeuo pipefail
 IFS=$'\n\t'
-SOURCE_REF="aeb8ca5f17f9690c543dc29a30a71eec3cd735dd"
+SOURCE_REF="39f5c5d31ecad00a8405b32f2ffba7b38bc91c6d"
 REPO="ipunkpras/linux-access-manager"
 ARCHIVE_URL="https://github.com/$REPO/archive/$SOURCE_REF.tar.gz"
 INSTALL_DIR="/opt/linux-access-manager"
@@ -28,7 +28,7 @@ APP_VERSION="$(tr -d '\r\n' < "$SRC/VERSION")"
 SOURCE_VERSION="$(sed -n 's/^LAM_VERSION="\([^"]*\)"$/\1/p' "$SRC/lam" | head -n 1)"
 [[ -n "$APP_VERSION" && "$SOURCE_VERSION" == "$APP_VERSION" ]] || die "Version mismatch: VERSION='$APP_VERSION', launcher='${SOURCE_VERSION:-unknown}'."
 say "Installing Linux Access Manager $APP_VERSION..."
-for required in helpers/lam-user-service helpers/lam-user-service-action core/common.sh core/system.sh core/audit.sh core/user.sh core/group.sh core/rbac.sh ui/theme.sh ui/menu.sh ui/screens.sh config/roles.md README.md CHANGELOG.md; do [[ -f "$SRC/$required" ]] || die "Required source file missing: $required"; done
+for required in helpers/lam-user-service helpers/lam-user-service-admin helpers/lam-user-service-operator core/common.sh core/system.sh core/audit.sh core/user.sh core/group.sh core/rbac.sh ui/theme.sh ui/menu.sh ui/screens.sh config/roles.md README.md CHANGELOG.md; do [[ -f "$SRC/$required" ]] || die "Required source file missing: $required"; done
 say "Validating Bash syntax..."
 while IFS= read -r -d '' file; do bash -n "$file" || die "Syntax validation failed: $file"; done < <(find "$SRC" -type f \( -name '*.sh' -o -name lam \) -print0)
 say "Staging installation..."
