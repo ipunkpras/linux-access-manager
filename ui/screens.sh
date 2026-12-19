@@ -65,6 +65,7 @@ ui_access_screen() {
       "List attached services" \
       "Detach a managed service" \
       "RBAC Initialization" \
+      "Adopt existing role groups (upgrade)" \
       "RBAC Health Check" \
       "RBAC Configuration Repair" \
       "Regenerate/validate sudoers policy" || return 0
@@ -84,15 +85,24 @@ ui_access_screen() {
         if lam_confirm "Initialize managed RBAC?"; then lam_rbac_initialize || lam_warn "RBAC initialization reported an error."; else lam_info "Initialization cancelled."; fi
         ui_pause
         ;;
-      6) data=$(lam_rbac_health_check || true); printf '%s\n' "$data"; ui_pause ;;
-      7)
+      6)
+        ui_clear; ui_header
+        printf '%s\n' "RBAC EXISTING-GROUP ADOPTION REVIEW"
+        printf '%s\n' "Existing groups with these exact LAM role names will become managed by LAM; missing role groups will be created."
+        lam_rbac_initialization_plan || lam_warn "Could not build the adoption plan; check the role registry."
+        lam_warn "Review every existing group membership first. Future LAM role assignments can remove a user's membership from any managed role group."
+        if lam_confirm "Adopt existing role groups and create missing groups?"; then lam_rbac_adopt_existing_groups || lam_warn "RBAC adoption reported an error."; else lam_info "Adoption cancelled."; fi
+        ui_pause
+        ;;
+      7) data=$(lam_rbac_health_check || true); printf '%s\n' "$data"; ui_pause ;;
+      8)
         ui_clear; ui_header
         printf '%s\n' "RBAC CONFIGURATION REPAIR"
         printf '%s\n' "This repairs only groups recorded in the ownership manifest and rebuilds the managed sudoers policy."
         if lam_confirm "Repair managed RBAC configuration?"; then lam_rbac_repair || lam_warn "RBAC repair reported an error."; else lam_info "Repair cancelled."; fi
         ui_pause
         ;;
-      8) ui_clear; ui_header; lam_rbac_validate_manifest && lam_generate_sudoers && lam_success "Policy validated and refreshed."; ui_pause ;;
+      9) ui_clear; ui_header; lam_rbac_validate_manifest && lam_generate_sudoers && lam_success "Policy validated and refreshed."; ui_pause ;;
     esac
   done
 }
