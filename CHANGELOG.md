@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.3.0
+- Discover running systemd user services for active local user managers.
+- Allow root-operated LAM UI to attach/detach discovered user units in a root-owned registry.
+- Add a restricted action wrapper and root helper validating user, unit, action, active user-manager socket, and registry membership.
+- Extend Administrator and Operator policies to attached user services.
+
 ## v2.2.13
 - Replace the Nginx service allowlist with SNMP and Acronis systemd units.
 - Administrator can start, stop, restart, and reload the four allowlisted units.

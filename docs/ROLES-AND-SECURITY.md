@@ -2,20 +2,19 @@
 
 LAM manages selected local role groups and a dedicated sudoers drop-in. It is a policy-management convenience, not a complete identity governance or mandatory access-control system.
 
-## Default managed service allowlist
-
+## System service allowlist
 - `snmpd.service`
 - `snmptrapd.service`
 - `aakore.service`
 - `acronis_mms.service`
 
-Administrator receives exact `systemctl start/stop/restart/reload` permissions for these units. Operator receives exact `systemctl status/restart` permissions. Super Admin retains unrestricted sudo; Read Only receives no sudo grant from LAM. No wildcard service names or unrestricted `systemctl` command are granted to restricted roles.
+Administrator receives start/stop/restart/reload; Operator receives status/restart.
 
-Before production use:
-- Confirm the four unit names with `systemctl list-unit-files` on each target host. Unit names can differ by product version or distribution.
-- Review every generated sudoers rule and sudo/wheel group membership, including grants outside LAM.
-- Review SSH authorized_keys, SSH certificates, PAM and external identity providers independently.
-- Review Linux capabilities, container runtime access, service accounts, cron jobs and systemd credentials.
-- Validate access changes and retain a recovery console or privileged session.
+## User-service discovery and attachment
+LAM enumerates running systemd user services only for local non-root accounts with an active user-manager D-Bus socket at `/run/user/UID/bus`. A root operator can attach or detach a discovered user/unit pair. Attachments are stored in `/etc/lam/user-services.tsv`, owned by root with mode 0600.
 
-Read-only role semantics apply only to privileges managed by LAM; they do not enforce filesystem-wide read-only behavior.
+Sudoers exposes a dedicated action wrapper for lifecycle operations. The root helper validates action verbs, local account existence and UID >= 1000, service unit syntax, exact registry membership, and active user-manager socket. It executes `systemctl --user` as the owning account through `runuser`. LAM does not grant unrestricted user-manager, runuser, or shell access. Inactive user managers without a live D-Bus socket are not discovered.
+
+Before production use, test with multiple logged-in users on disposable VMs, inspect generated sudoers with `visudo -c`, and retain a recovery console. Review all other sudoers files, sudo/wheel memberships, SSH keys, capabilities, container runtime access, service credentials, cron/systemd permissions, and external identity grants.
+
+Read Only semantics apply only to privileges managed by LAM; they do not enforce filesystem-wide read-only behavior.

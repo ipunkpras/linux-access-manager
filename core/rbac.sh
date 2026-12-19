@@ -19,6 +19,44 @@ lam_remove_managed_roles() {
   done
 }
 
+LAM_USER_SERVICE_HELPER="/usr/local/libexec/lam-user-service"
+LAM_USER_SERVICE_ACTION_HELPER="/usr/local/libexec/lam-user-service-action"
+lam_user_service_discover() {
+  [[ -x "$LAM_USER_SERVICE_HELPER" ]] || { lam_warn "User-service helper is not installed."; return 1; }
+  "$LAM_USER_SERVICE_HELPER" discover
+}
+lam_user_service_attach() {
+  local username unit output found
+  output=$(lam_user_service_discover) || return 1
+  [[ -n "$output" ]] || { lam_warn "No running user services found for active user managers."; return 1; }
+  printf '%s\n' "Running user services (USER / UNIT / ACTIVE / SUB / DESCRIPTION):"
+  printf '%s\n' "$output" | awk -F '\t' '{printf "  %-16s %-36s %-10s %-12s %s\n",$1,$2,$3,$4,$5}'
+  ui_prompt "Owner username to attach" username || return 0
+  ui_prompt "Exact service unit name to attach" unit || return 0
+  found=$(awk -F '\t' -v u="$username" -v n="$unit" '$1==u && $2==n {print "yes";exit}' <<< "$output")
+  [[ "$found" == yes ]] || { lam_warn "User/unit pair is not in current discovery."; return 1; }
+  lam_confirm "Attach $unit owned by $username?" || return 0
+  "$LAM_USER_SERVICE_HELPER" attach "$username" "$unit" || return 1
+  lam_generate_sudoers || { "$LAM_USER_SERVICE_HELPER" detach "$username" "$unit" || true; return 1; }
+  lam_audit "USER_SERVICE_ATTACH" "$username/$unit" "SUCCESS"
+  lam_success "Attached $unit for $username."
+}
+lam_user_service_list() {
+  printf '%s\n' "Attached user services (USER / UNIT):"
+  [[ -x "$LAM_USER_SERVICE_HELPER" ]] && "$LAM_USER_SERVICE_HELPER" list | awk -F '\t' '{printf "  %-16s %s\n",$1,$2}' || lam_warn "Helper not installed."
+}
+lam_user_service_detach() {
+  local username unit
+  lam_user_service_list
+  ui_prompt "Owner username to detach" username || return 0
+  ui_prompt "Exact service unit name to detach" unit || return 0
+  lam_confirm "Detach $unit owned by $username?" || return 0
+  "$LAM_USER_SERVICE_HELPER" detach "$username" "$unit" || return 1
+  lam_generate_sudoers || return 1
+  lam_audit "USER_SERVICE_DETACH" "$username/$unit" "SUCCESS"
+  lam_success "Detached $unit for $username."
+}
+
 lam_generate_sudoers() {
   local tmp systemctl unit command alias_admin alias_operator
   local -a managed_units=(snmpd.service snmptrapd.service aakore.service acronis_mms.service) admin_commands=() operator_commands=()
@@ -37,6 +75,8 @@ lam_generate_sudoers() {
         done
         operator_commands+=("$systemctl status $unit" "$systemctl restart $unit")
       done
+      [[ -x "$LAM_USER_SERVICE_ACTION_HELPER" ]] && admin_commands+=("$LAM_USER_SERVICE_ACTION_HELPER *")
+      [[ -x "$LAM_USER_SERVICE_ACTION_HELPER" ]] && operator_commands+=("$LAM_USER_SERVICE_ACTION_HELPER *")
       alias_admin=$(IFS=', '; printf '%s' "${admin_commands[*]}")
       alias_operator=$(IFS=', '; printf '%s' "${operator_commands[*]}")
       printf '\nCmnd_Alias LAM_ADMIN_CMDS = %s\n' "$alias_admin"

@@ -53,12 +53,15 @@ ui_group_screen() {
 ui_access_screen() {
   while true; do
     ui_menu "ACCESS CONTROL" \
-      "Assign role to user" "View role groups and sudoers policy" "Regenerate/validate sudoers policy" || return 0
+      "Assign role to user" "View role groups and sudoers policy" "Discover and attach running user services" "List attached user services" "Detach a managed user service" "Regenerate/validate sudoers policy" || return 0
     case "$UI_RESULT" in
       -1) return 0 ;;
       0) ui_clear; ui_header; lam_role_menu; ui_pause ;;
       1) ui_clear; ui_header; lam_role_status; ui_pause ;;
-      2) ui_clear; ui_header; lam_generate_sudoers && lam_success "Policy validated and refreshed."; ui_pause ;;
+      2) ui_clear; ui_header; lam_user_service_attach; ui_pause ;;
+      3) ui_clear; ui_header; lam_user_service_list; ui_pause ;;
+      4) ui_clear; ui_header; lam_user_service_detach; ui_pause ;;
+      5) ui_clear; ui_header; lam_generate_sudoers && lam_success "Policy validated and refreshed."; ui_pause ;;
     esac
   done
 }

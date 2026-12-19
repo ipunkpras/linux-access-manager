@@ -1,4 +1,4 @@
-# Linux Access Manager (LAM) v2.2.13
+# Linux Access Manager (LAM) v2.3.0
 
 Standalone Bash TUI for managing local Linux users, groups, LAM-managed role membership, sudoers policy, audit logs, and system information.
 
@@ -15,7 +15,7 @@ The quickstart is self-contained: it downloads a source archive pinned to a revi
 ## Features
 - List, inspect, create, edit and delete local users.
 - Create groups and manage memberships with numbered group selection.
-- Manage four LAM role groups and a dedicated sudoers drop-in.
+- Manage four LAM role groups, system service policies, and attached user-service policies.
 - Review audit logs and system information.
 - Native Bash + ANSI TUI; no external TUI framework.
 - Incremental menu navigation with arrow keys or j/k, Enter to select, and Esc/q to return.
@@ -61,6 +61,11 @@ LAM runs on demand as a CLI/TUI. It is not a systemd service.
 | Operator | Status/restart SNMP and Acronis services |
 
 | Read Only | No sudo grant from LAM |
+
+## User-service management
+LAM discovers running `systemctl --user` services for local users with active user-manager D-Bus sockets. A root operator can attach or detach discovered `*.service` units. Administrator receives start/stop/restart/reload; Operator receives status/restart. Actions are dispatched through a root-owned helper that validates the user/unit pair against `/etc/lam/user-services.tsv`.
+
+Discovery is limited to active user managers. Inactive or lingering user managers without a live D-Bus socket are not enumerated. User services are operated in the context of their owning account.
 
 ## Security scope
 LAM-managed roles are not a complete OS security boundary. Review all other sudoers files, sudo/wheel memberships, SSH keys, Linux capabilities, Docker/container runtime access, service credentials, cron/systemd permissions, and external identity grants independently. Read Only does not make filesystems globally read-only. Developer does not automatically grant application-directory access.

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Sudoers entry point: only lifecycle operations are exposed.
+set -Eeuo pipefail
+[[ $# -eq 3 ]] || { printf 'Usage: lam-user-service-action ACTION USER UNIT\n' >&2; exit 2; }
+case "$1" in status|start|stop|restart|reload) ;; *) printf 'Unsupported action\n' >&2; exit 2 ;; esac
+exec /usr/local/libexec/lam-user-service "$@"

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+IFS=$'\n\t'
+REGISTRY=/etc/lam/user-services.tsv
+die(){ printf 'LAM user-service helper: %s\n' "$*" >&2; exit 1; }
+[[ $EUID -eq 0 ]] || die "must run as root"
+valid_user(){ local row uid; row=$(getent passwd "$1") || return 1; uid=$(cut -d: -f3 <<< "$row"); [[ $uid =~ ^[0-9]+$ ]] && ((uid>=1000)) && [[ $1 != root ]]; }
+valid_unit(){ [[ $1 =~ ^[A-Za-z0-9_.@:-]+\.service$ && $1 != *..* ]]; }
+bus_ready(){ [[ -S "/run/user/$1/bus" ]]; }
+userctl(){ local user=$1 uid=$2; shift 2; runuser -u "$user" -- env XDG_RUNTIME_DIR="/run/user/$uid" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" systemctl --user "$@"; }
+attached(){ [[ -r $REGISTRY ]] && awk -F '\t' -v u="$1" -v n="$2" '$1==u && $2==n {ok=1} END{exit !ok}' "$REGISTRY"; }
+case "${1:-}" in
+discover)
+ while IFS=: read -r user _ uid _ _ _ _; do
+  [[ $uid =~ ^[0-9]+$ ]] && ((uid>=1000)) && [[ $user != root ]] || continue
+  bus_ready "$uid" || continue
+  userctl "$user" "$uid" list-units --type=service --state=running --no-legend --no-pager 2>/dev/null |
+   awk -v u="$user" 'NF>=4 && $1 ~ /\.service$/ {d=(NF>4?substr($0,index($0,$5)):""); print u "\t" $1 "\t" $3 "\t" $4 "\t" d}'
+ done < <(getent passwd)
+ ;;
+attach)
+ [[ $# == 3 ]] || die "usage: attach USER UNIT"
+ user=$2; unit=$3; valid_user "$user" && valid_unit "$unit" || die "invalid user or unit"
+ row=$(getent passwd "$user"); uid=$(cut -d: -f3 <<< "$row"); bus_ready "$uid" || die "user manager is not active"
+ userctl "$user" "$uid" show "$unit" --property=LoadState --value 2>/dev/null | grep -qx loaded || die "unit is not loaded"
+ install -d -o root -g root -m 0755 /etc/lam; touch "$REGISTRY"; chown root:root "$REGISTRY"; chmod 0600 "$REGISTRY"
+ attached "$user" "$unit" && die "already attached"
+ printf '%s\t%s\n' "$user" "$unit" >> "$REGISTRY"
+ ;;
+detach)
+ [[ $# == 3 ]] || die "usage: detach USER UNIT"
+ user=$2; unit=$3; valid_user "$user" && valid_unit "$unit" && attached "$user" "$unit" || die "invalid or unattached service"
+ tmp=$(mktemp "${REGISTRY}.XXXXXX")
+ awk -F '\t' -v u="$user" -v n="$unit" '!($1==u && $2==n)' "$REGISTRY" > "$tmp"
+ chown root:root "$tmp"; chmod 0600 "$tmp"; mv -f "$tmp" "$REGISTRY"
+ ;;
+list) [[ -r $REGISTRY ]] && cat "$REGISTRY" || true ;;
+status|start|stop|restart|reload)
+ [[ $# == 3 ]] || die "usage: ACTION USER UNIT"
+ action=$1; user=$2; unit=$3; valid_user "$user" && valid_unit "$unit" && attached "$user" "$unit" || die "invalid or unattached service"
+ row=$(getent passwd "$user"); uid=$(cut -d: -f3 <<< "$row"); bus_ready "$uid" || die "user manager is not active"
+ userctl "$user" "$uid" "$action" "$unit"
+ ;;
+*) die "unsupported action" ;;
+esac
