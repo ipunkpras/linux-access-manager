@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.2.9
+- Add separate regular-user, system/service-account, and all-account inventory views.
+- Classify accounts using UID_MIN, UID 0/65534, and non-interactive login shells.
+- Protect critical system identities from deletion and add an explicit warning for service-account deletion.
+- Restrict interactive user selectors to regular interactive accounts.
+
 ## v2.2.8
 - Expand Review User into a best-effort security review with account status, group risk indicators, sudo findings, and SSH authorized-key count.
 - Add a consistent `:q`, `:back`, or `:cancel` action to line-based prompts.

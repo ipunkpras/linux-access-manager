@@ -22,14 +22,16 @@ ui_dashboard() {
 ui_user_screen() {
   while true; do
     ui_menu "USER MANAGEMENT" \
-      "List users" "Review user details" "Create user" "Edit user" "Delete user" || return 0
+      "List regular users" "List system/service accounts" "List all accounts" "Review user details" "Create user" "Edit user" "Delete user" || return 0
     case "$UI_RESULT" in
       -1) return 0 ;;
-      0) ui_clear; ui_header; lam_list_users; ui_pause ;;
-      1) ui_clear; ui_header; lam_review_user; ui_pause ;;
-      2) ui_clear; ui_header; lam_create_user; ui_pause ;;
-      3) ui_clear; ui_header; lam_edit_user; ui_pause ;;
-      4) ui_clear; ui_header; lam_delete_user; ui_pause ;;
+      0) ui_clear; ui_header; lam_list_regular_users; ui_pause ;;
+      1) ui_clear; ui_header; lam_list_system_accounts; ui_pause ;;
+      2) ui_clear; ui_header; lam_list_all_accounts; ui_pause ;;
+      3) ui_clear; ui_header; lam_review_user; ui_pause ;;
+      4) ui_clear; ui_header; lam_create_user; ui_pause ;;
+      5) ui_clear; ui_header; lam_edit_user; ui_pause ;;
+      6) ui_clear; ui_header; lam_delete_user; ui_pause ;;
     esac
   done
 }
