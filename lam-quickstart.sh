@@ -5,8 +5,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 APP_VERSION="2.2.4"
-REPO_RAW="https://raw.githubusercontent.com/ipunkpras/linux-access-manager/main"
-INSTALLER_URL="$REPO_RAW/install.sh"
+INSTALLER_URL="https://raw.githubusercontent.com/ipunkpras/linux-access-manager/f0a4fbab420facf20e8ead162ec89540e77634eb/install.sh"
 
 say() { printf '[LAM Quickstart] %s\n' "$*"; }
 die() { printf '[LAM Quickstart] ERROR: %s\n' "$*" >&2; exit 1; }
