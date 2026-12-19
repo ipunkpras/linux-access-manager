@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.6
+- Show a numbered list of regular Linux users before shared username-selection prompts.
+- Allow selection by list number or exact username across user, group-membership, and role-assignment workflows.
+
+
 ## v2.2.5
 - Make Quickstart self-contained; it no longer downloads or executes a separate installer script.
 - Pin the source archive to a reviewed commit and validate source files and Bash syntax before installation.

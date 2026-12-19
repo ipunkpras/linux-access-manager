@@ -11,18 +11,18 @@ lam_select_user() {
     candidates+=("$username")
   done < <(getent passwd)
 
-  printf '\\n%s\\n' "Available users:"
+  printf '\n%s\n' "Available users:"
   if (("${#candidates[@]}" == 0)); then
     lam_warn "No regular user accounts found (UID_MIN=$min)."
     return 1
   fi
 
-  printf '%-5s %-22s %s\\n' "NO." "USERNAME" "FULL NAME"
-  printf '%s\\n' '-----------------------------------------------'
+  printf '%-5s %-22s %s\n' "NO." "USERNAME" "FULL NAME"
+  printf '%s\n' '-----------------------------------------------'
   local index=0
   for username in "${candidates[@]}"; do
     gecos=$(getent passwd "$username" | cut -d: -f5 | cut -d, -f1)
-    printf '%-5s %-22s %s\\n' "$((index+1))" "$username" "$gecos"
+    printf '%-5s %-22s %s\n' "$((index+1))" "$username" "$gecos"
     ((index+=1))
   done
 
