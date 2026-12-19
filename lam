@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Linux Access Manager v2.7.1 - Native Bash TUI
+# Linux Access Manager v2.7.2 - Native Bash TUI
 set -Eeuo pipefail
 IFS=$'\n\t'
 
