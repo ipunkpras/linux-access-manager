@@ -29,6 +29,7 @@ cleanup() { rm -rf -- "$TMP" "$STAGE"; rm -f -- "$LINK_TMP"; }
 trap cleanup EXIT
 
 curl --proto '=https' --tlsv1.2 -fsSL "$ARCHIVE_URL" -o "$TMP/source.tar.gz" || die "Could not download source archive."
+mkdir -p -- "$TMP/source"
 tar -xzf "$TMP/source.tar.gz" -C "$TMP/source" || die "Could not extract source archive."
 SRC="$TMP/source/linux-access-manager-${REF}"
 [[ -f "$SRC/lam" && -d "$SRC/core" && -d "$SRC/ui" && -d "$SRC/config" ]] || die "Source tree is incomplete."
