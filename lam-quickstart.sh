@@ -27,4 +27,4 @@ LAM_REF="${LAM_REF:-main}" bash "$TMP/install.sh"
 
 [[ -x /usr/local/bin/lam ]] || die "Installation finished but /usr/local/bin/lam is not executable."
 say "Launching Linux Access Manager..."
-exec /usr/local/bin/lam
+/usr/local/bin/lam
