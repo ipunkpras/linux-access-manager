@@ -236,7 +236,9 @@ lam_review_user() {
   printf '\n%s\n' "================================================"
   printf '  Assessment: %s\n' "$([[ $findings -gt 0 ]] && printf 'REVIEW REQUIRED (%s finding(s))' "$findings" || printf 'NO FINDINGS DETECTED')"
   printf '%s\n' "Note: This is a best-effort review, not a complete privilege or login-path audit."
-  lam_audit "USER_REVIEW" "$username" "SUCCESS" || lam_warn "Could not write audit event."
+  if [[ "${LAM_READONLY:-0}" != 1 ]]; then
+    lam_audit "USER_REVIEW" "$username" "SUCCESS" || lam_warn "Could not write audit event."
+  fi
   return 0
 }
 lam_create_user() {
