@@ -90,12 +90,14 @@ lam_rbac_validate_manifest() {
 
 lam_rbac_build_sudoers_candidate() {
   local tmp role group description actions scope owner unit action helper alias super_group
+  local registry_rows user_record user_uid joined
+  local -a commands=() action_list=()
   lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; refusing to generate sudoers."; return 1; }
-  local -a commands=()
   lam_have visudo || { lam_warn "visudo is unavailable; cannot safely install sudo policy."; return 1; }
-  [[ -x "$LAM_SERVICE_ADMIN_HELPER" && -x "$LAM_SERVICE_OPERATOR_HELPER" ]] || {
-    lam_warn "LAM service action helpers are not installed."; return 1;
+  [[ -x "$LAM_SERVICE_HELPER" && -x "$LAM_SERVICE_ADMIN_HELPER" && -x "$LAM_SERVICE_OPERATOR_HELPER" ]] || {
+    lam_warn "LAM service helpers are not installed."; return 1;
   }
+  registry_rows=$("$LAM_SERVICE_HELPER" list) || { lam_error "Could not securely read the attached service registry."; return 1; }
   install -d -o root -g root -m 0755 "$(dirname "$LAM_SUDOERS")" || return 1
   tmp=$(mktemp "${LAM_SUDOERS}.tmp.XXXXXX") || return 1
   super_group=$(lam_role_group super-admin) || { rm -f -- "$tmp"; return 1; }
@@ -105,20 +107,32 @@ lam_rbac_build_sudoers_candidate() {
     while IFS=$'\t' read -r role group description actions; do
       [[ "$role" == super-admin || "$actions" == none || "$actions" == ALL ]] && continue
       commands=()
-      while IFS=
-          status,restart) helper="$LAM_SERVICE_OPERATOR_HELPER" ;;
-          *) helper="$LAM_SERVICE_ADMIN_HELPER" ;;
-        esac
-        IFS=',' read -r -a _lam_action_list <<< "$actions"
-        for action in "${_lam_action_list[@]}"; do
-          case "$action" in status|start|stop|restart|reload) ;; *) rm -f -- "$tmp"; return 1 ;; esac
+      while IFS=$'\t' read -r scope owner unit; do
+        [[ -n "$scope" && -n "$owner" && -n "$unit" ]] || continue
+        if [[ "$scope" == system ]]; then
+          [[ "$owner" == SYSTEM ]] || { lam_error "Invalid system-service owner in registry."; rm -f -- "$tmp"; return 1; }
+        elif [[ "$scope" == user ]]; then
+          [[ "$owner" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]] || { lam_error "Invalid user-service owner in registry."; rm -f -- "$tmp"; return 1; }
+          user_record=$(getent passwd "$owner") || { lam_error "Unknown service owner '$owner' in registry."; rm -f -- "$tmp"; return 1; }
+          user_uid=$(cut -d: -f3 <<< "$user_record")
+          [[ "$user_uid" =~ ^[0-9]+$ ]] && (( user_uid >= 1000 )) || { lam_error "Invalid service owner UID in registry."; rm -f -- "$tmp"; return 1; }
+        else
+          lam_error "Invalid service scope in registry."; rm -f -- "$tmp"; return 1
+        fi
+        [[ "$unit" =~ ^[A-Za-z0-9_.@:-]+\.service$ && "$unit" != *..* ]] || { lam_error "Invalid service unit in registry."; rm -f -- "$tmp"; return 1; }
+        IFS=',' read -r -a action_list <<< "$actions"
+        for action in "${action_list[@]}"; do
+          case "$action" in
+            status|restart) helper="$LAM_SERVICE_OPERATOR_HELPER" ;;
+            start|stop|reload) helper="$LAM_SERVICE_ADMIN_HELPER" ;;
+            *) lam_error "Unsupported action in role '$role'."; rm -f -- "$tmp"; return 1 ;;
+          esac
           commands+=("$helper $action $scope $owner $unit")
         done
       done <<< "$registry_rows"
       if (("${#commands[@]}" > 0)); then
         alias="LAM_ROLE_${role^^}"
         alias="${alias//-/_}"
-        local joined
         joined=$(IFS=', '; printf '%s' "${commands[*]}")
         printf '\nCmnd_Alias %s_CMDS = %s\n' "$alias" "$joined"
         printf '%%%s ALL=(root) %s_CMDS\n' "$group" "$alias"
