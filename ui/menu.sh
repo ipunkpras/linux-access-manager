@@ -125,7 +125,7 @@ ui_finder() {
     printf '\n  %s%s%s\n' "$UI_BOLD" "$title" "$UI_RESET"
     ui_finder_render "$data" "$header_lines" "$query"
     printf '\n'
-    read -r -p "Find text (case-insensitive; Enter=all; :q=back): " query || return 0
+    read -r -p "Find text ${UI_DIM}${UI_MUTED}(case-insensitive; Enter=all; :q=back)${UI_RESET}: " query || return 0
     case "$query" in :q|:Q|:back|:BACK) return 0 ;; esac
   done
 }
