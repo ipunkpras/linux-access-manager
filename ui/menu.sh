@@ -64,7 +64,7 @@ ui_menu() {
 
     if (( selected != old_selected )); then
       for i in "$old_selected" "$selected"; do
-        row=$((9+i))
+        row=$((10+i))
         printf '\033[%s;1H\033[2K' "$row"
         if (( i == selected )); then
           printf '  %s› %s%s%s' "$UI_CYAN" "$UI_BOLD" "${options[$i]}" "$UI_RESET"
