@@ -17,29 +17,29 @@ lam_select_group() {
   while true; do
     names=()
     visible=()
-    display=$(printf "%-5s %-26s %s\\n" "NO." "GROUP" "GID")
-    display+=$'\\n-----------------------------------------------'
+    display=$(printf "%-5s %-26s %s\n" "NO." "GROUP" "GID")
+    display+=$'\n-----------------------------------------------'
     local index=0
     for group in "${candidates[@]}"; do
       gid=$(getent group "$group" | cut -d: -f3)
       if [[ -z "$query" || "${group,,}" == *"${query,,}"* || "$gid" == *"$query"* ]]; then
         names+=("$group")
         visible+=("$index")
-        display+=$(printf '\\n%-5s %-26s %s' "${#names[@]}" "$group" "$gid")
+        display+=$(printf '\n%-5s %-26s %s' "${#names[@]}" "$group" "$gid")
       fi
       ((index+=1))
     done
 
     ui_clear
     ui_header
-    printf '\\n  %s%s%s\\n' "$UI_BOLD" "AVAILABLE GROUPS" "$UI_RESET"
-    printf '%s\\n' "$display"
+    printf '\n  %s%s%s\n' "$UI_BOLD" "AVAILABLE GROUPS" "$UI_RESET"
+    printf '%s\n' "$display"
     if (("${#names[@]}" == 0)); then
-      printf '\\n  %s%sNo matching groups. Try another search.%s\\n' "$UI_DIM" "$UI_MUTED" "$UI_RESET"
+      printf '\n  %s%sNo matching groups. Try another search.%s\n' "$UI_DIM" "$UI_MUTED" "$UI_RESET"
     else
-      printf '\\n  %s%s%d group(s) available%s\\n' "$UI_DIM" "$UI_MUTED" "${#names[@]}" "$UI_RESET"
+      printf '\n  %s%s%d group(s) available%s\n' "$UI_DIM" "$UI_MUTED" "${#names[@]}" "$UI_RESET"
     fi
-    printf '\\n'
+    printf '\n'
     read -r -p "Search or select (number/group; :q=cancel): " input || return 1
     case "$input" in :q|:Q|:back|:BACK|:cancel|:CANCEL) return 1 ;; esac
     if [[ -z "$input" ]]; then query=""; continue; fi
