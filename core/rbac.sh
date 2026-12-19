@@ -88,7 +88,7 @@ lam_rbac_validate_manifest() {
 }
 
 lam_rbac_build_sudoers_candidate() {
-  local tmp role group description actions scope owner unit action helper alias
+  local tmp role group description actions scope owner unit action helper alias super_group
   local -a commands=()
   lam_have visudo || { lam_warn "visudo is unavailable; cannot safely install sudo policy."; return 1; }
   [[ -x "$LAM_SERVICE_ADMIN_HELPER" && -x "$LAM_SERVICE_OPERATOR_HELPER" ]] || {
@@ -96,9 +96,10 @@ lam_rbac_build_sudoers_candidate() {
   }
   install -d -o root -g root -m 0755 "$(dirname "$LAM_SUDOERS")" || return 1
   tmp=$(mktemp "${LAM_SUDOERS}.tmp.XXXXXX") || return 1
+  super_group=$(lam_role_group super-admin) || { rm -f -- "$tmp"; return 1; }
   {
     printf '# Managed by Linux Access Manager. Do not edit manually.\n'
-    printf '%%%s ALL=(ALL:ALL) ALL\n' "$LAM_ADMIN_GROUP"
+    printf '%%%s ALL=(ALL:ALL) ALL\n' "$super_group"
     while IFS=$'\t' read -r role group description actions; do
       [[ "$role" == super-admin || "$actions" == none || "$actions" == ALL ]] && continue
       commands=()
@@ -190,7 +191,6 @@ lam_rbac_initialize() {
     fi
   done < <(lam_rbac_roles)
   manifest_tmp=$(mktemp /etc/lam/rbac/managed-groups.tsv.XXXXXX) || return 1
-  for role in; do :; done
   while IFS=$'\t' read -r role group description actions; do
     if ! groupadd "$group"; then
       lam_error "Could not create managed group '$group'; rolling back newly created groups."
@@ -260,7 +260,8 @@ lam_rbac_health_check() {
 
 lam_rbac_repair() {
   local role group description actions record old_gid old_role gid tmp
-  [[ -r "$LAM_RBAC_MANIFEST" ]] || { lam_error "Cannot repair without an ownership manifest. Run Initialization after reviewing group conflicts."; return 1; }
+  [[ ! -L /etc/lam && ! -L /etc/lam/rbac && ! -L "$LAM_RBAC_MANIFEST" ]] || { lam_error "RBAC metadata path must not be a symlink."; return 1; }
+  [[ -r "$LAM_RBAC_MANIFEST" && "$(stat -c '%U:%G:%a' "$LAM_RBAC_MANIFEST" 2>/dev/null)" == "root:root:600" ]] || { lam_error "Cannot repair without a secure ownership manifest."; return 1; }
   tmp=$(mktemp "${LAM_RBAC_MANIFEST}.tmp.XXXXXX") || return 1
   while IFS=$'\t' read -r role group description actions; do
     record=$(lam_rbac_manifest_record "$group") || { lam_error "Untracked group '$group'; refusing automatic adoption."; rm -f "$tmp"; return 1; }
