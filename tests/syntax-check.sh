@@ -15,7 +15,9 @@ grep -Fq 'Find text ${UI_DIM}${UI_MUTED}(case-insensitive; Enter=all; :q=back)${
 grep -q 'REGULAR USERS' "$ROOT/ui/screens.sh" || { echo "Account finder integration missing"; failed=1; }
 grep -q 'AVAILABLE USERS' "$ROOT/core/user.sh" || { echo "User selector finder integration missing"; failed=1; }
 grep -q 'AVAILABLE GROUPS' "$ROOT/core/group.sh" || { echo "Group selector finder integration missing"; failed=1; }
-grep -q 'ui_finder "AVAILABLE USERS"' "$ROOT/core/user.sh" || { echo "User selector finder missing"; failed=1; }
-grep -q 'ui_finder "AVAILABLE GROUPS"' "$ROOT/core/group.sh" || { echo "Group selector finder missing"; failed=1; }
+grep -q 'Search or select (number/username; :q=cancel)' "$ROOT/core/user.sh" || { echo "Integrated user search/select flow missing"; failed=1; }
+grep -q 'Search or select (number/group; :q=cancel)' "$ROOT/core/group.sh" || { echo "Integrated group search/select flow missing"; failed=1; }
+! grep -q 'ui_finder "AVAILABLE USERS"' "$ROOT/core/user.sh" || { echo "Legacy two-step user finder remains"; failed=1; }
+! grep -q 'ui_finder "AVAILABLE GROUPS"' "$ROOT/core/group.sh" || { echo "Legacy two-step group finder remains"; failed=1; }
 if (( failed )); then exit 1; fi
 echo "All Bash syntax and lifecycle checks passed."
