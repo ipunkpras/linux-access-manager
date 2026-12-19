@@ -3,12 +3,10 @@ set -Eeuo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 failed=0
 while IFS= read -r -d '' file; do
-  if bash -n "$file"; then
-    printf 'OK   %s\n' "${file#"$ROOT"/}"
-  else
-    printf 'FAIL %s\n' "${file#"$ROOT"/}" >&2
-    failed=1
-  fi
+  if bash -n "$file"; then printf 'OK   %s\n' "${file#"$ROOT"/}"; else printf 'FAIL %s\n' "${file#"$ROOT"/}" >&2; failed=1; fi
 done < <(find "$ROOT" -type f \( -name '*.sh' -o -name lam \) -print0)
-if (( failed != 0 )); then exit 1; fi
-printf 'All Bash syntax checks passed.\n'
+[[ "$(tr -d '\r\n' < "$ROOT/VERSION")" == "$(sed -n 's/^LAM_VERSION="\([^"]*\)"$/\1/p' "$ROOT/lam" | head -n1)" ]] || { echo "Version mismatch"; failed=1; }
+grep -q 'SOURCE_REF=' "$ROOT/lam-quickstart.sh" || { echo "Quickstart source pin missing"; failed=1; }
+grep -q -- '--purge' "$ROOT/lam-quickstart.sh" || { echo "Purge entry point missing"; failed=1; }
+if (( failed )); then exit 1; fi
+echo "All Bash syntax and lifecycle checks passed."

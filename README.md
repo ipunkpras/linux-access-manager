@@ -1,84 +1,48 @@
-# Linux Access Manager (LAM) v2.3.0
+# Linux Access Manager (LAM) v2.4.0
 
-Standalone Bash TUI for managing local Linux users, groups, LAM-managed role membership, sudoers policy, audit logs, and system information.
+Standalone Bash TUI for on-demand Linux user/group/RBAC administration, service access management, audit, and system information.
 
 ## Quick start
-
-Install and launch LAM with one command:
 
 ```bash
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/ipunkpras/linux-access-manager/main/lam-quickstart.sh)"
 ```
 
-The quickstart is self-contained: it downloads a source archive pinned to a reviewed commit, validates required files and Bash syntax, stages the application under `/opt`, installs `/usr/local/bin/lam`, and launches the TUI. It requires root privileges, `curl`, and `tar`; it does not require `unzip`, Git, Python, or Node.js. Review the script before running it as root. The source commit is pinned and should only be updated after review.
+LAM runs only when explicitly launched. It installs no systemd daemon, background agent, or cron job.
 
-## Features
-- List, inspect, create, edit and delete local users.
-- Create groups and manage memberships with numbered group selection.
-- Manage four LAM role groups, system service policies, and attached user-service policies.
-- Review audit logs and system information.
-- Native Bash + ANSI TUI; no external TUI framework.
-- Incremental menu navigation with arrow keys or j/k, Enter to select, and Esc/q to return.
-- Launcher resolves its real path, including invocation through the installed symlink.
+## Lifecycle
 
-## Requirements
-- Bash 4+.
-- Root privileges for account and sudoers operations.
-- Standard Linux account utilities: getent, id, useradd, usermod, userdel, groupadd, gpasswd and passwd.
-- curl and tar for installation. The installer does not install OS packages.
-- visudo is required to generate and validate the managed sudoers policy.
+- Run: `sudo lam`
+- Verify installation metadata: `sudo lam --check-installation`
+- Preview cleanup: `sudo lam --purge --dry-run`
+- Purge: `sudo lam --purge`
+- Purge with an external backup: `sudo lam --purge --backup /mnt/secure-backups/lam-before-purge.tar.gz`
 
-## Manual installation
+The backup path must be absolute and must not already exist. Store the archive outside LAM directories and transfer it off the server if the server must be left without LAM artifacts.
 
-Review and run the installer:
+Purge removes checksum-matching installed files, LAM runtime registry/audit files, and the LAM sudoers file only when its ownership marker is present. Modified or unverified files are preserved and reported. Empty LAM directories are removed; shared parent directories are never recursively deleted.
 
-```bash
-curl -fsSLO https://raw.githubusercontent.com/ipunkpras/linux-access-manager/main/install.sh
-less install.sh
-sudo bash install.sh
-sudo lam
-```
-
-Both installation commands delegate to the same pinned Quickstart implementation. The Quickstart reads the version from the source VERSION file and verifies it matches LAM_VERSION in the launcher before installing. install.sh is a compatibility wrapper and contains no independent version or installation logic.
+Purge does NOT delete Linux users, groups, passwords, SSH keys, home directories, systemd unit files, application configuration, or running services. Removing the LAM sudoers file revokes privileges granted by that LAM policy. Existing unrelated sudoers files are not modified.
 
 ## Installed locations
 
-| Path | Purpose |
-|---|---|
-| `/opt/linux-access-manager` | Application |
-| `/usr/local/bin/lam` | Executable symlink |
-| `/var/log/lam/audit.jsonl` | Audit log |
-| `/etc/sudoers.d/90-lam-managed` | LAM-managed sudoers |
+- `/opt/linux-access-manager`
+- `/usr/local/bin/lam`
+- `/usr/local/libexec/lam-user-service*`
+- `/usr/local/sbin/lam-purge`
+- `/var/lib/lam/installed-files.sha256`
+- `/etc/lam/user-services.tsv`
+- `/etc/sudoers.d/90-lam-managed`
+- `/var/log/lam/audit.jsonl`
 
-LAM runs on demand as a CLI/TUI. It is not a systemd service.
+No LAM daemon or scheduled task is installed.
 
-## Default role model
+## Requirements
 
-| Role | LAM-managed privilege |
-|---|---|
-| Super Admin | Unrestricted sudo |
-| Administrator | Start/stop/restart/reload SNMP and Acronis services |
-| Operator | Status/restart SNMP and Acronis services |
-
-| Read Only | No sudo grant from LAM |
-
-## User-service management
-LAM discovers running `systemctl --user` services for local users with active user-manager D-Bus sockets. A root operator can attach or detach discovered `*.service` units. Administrator receives start/stop/restart/reload; Operator receives status/restart. Actions are dispatched through a root-owned helper that validates the user/unit pair against `/etc/lam/user-services.tsv`.
-
-Discovery is limited to active user managers. Inactive or lingering user managers without a live D-Bus socket are not enumerated. User services are operated in the context of their owning account.
+Bash 4+, root for privileged operations, standard Linux account utilities, `curl` and `tar` for Quickstart, and `visudo` for sudoers policy validation. The installer does not install OS packages.
 
 ## Security scope
-LAM-managed roles are not a complete OS security boundary. Review all other sudoers files, sudo/wheel memberships, SSH keys, Linux capabilities, Docker/container runtime access, service credentials, cron/systemd permissions, and external identity grants independently. Read Only does not make filesystems globally read-only. Developer does not automatically grant application-directory access.
 
-Role changes affect only LAM's four managed groups. Managed services: `snmpd.service`, `snmptrapd.service`, `aakore.service`, and `acronis_mms.service`. Confirm unit names and generated command paths on the target host. New group memberships apply after a new login session.
-
-## Validation
-Run:
-
-```bash
-bash tests/syntax-check.sh
-```
+LAM-managed roles are not a complete OS security boundary. Review other sudoers files, sudo/wheel memberships, SSH keys, Linux capabilities, container runtime access, service credentials, cron/systemd permissions, and external identity grants independently. Read Only means no sudo grant from LAM; it does not make filesystems globally read-only.
 
 Test in a disposable VM or snapshot before production use. Cross-distribution integration testing is not yet complete.
-
-See [CHANGELOG.md](CHANGELOG.md) and [docs/ROLES-AND-SECURITY.md](docs/ROLES-AND-SECURITY.md).
