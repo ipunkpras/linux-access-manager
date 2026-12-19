@@ -9,6 +9,7 @@ HELPER_DIR=/usr/local/libexec
 MANIFEST=/var/lib/lam/installed-files.sha256
 SUDOERS=/etc/sudoers.d/90-lam-managed
 REGISTRY=/etc/lam/user-services.tsv
+POLICY_DIR=/etc/lam/user-service-policies
 AUDIT_DIR=/var/log/lam
 DRY_RUN=0
 BACKUP=""
@@ -50,6 +51,11 @@ for path in "$REGISTRY" "$SUDOERS" "$AUDIT_DIR/audit.jsonl"; do
     esac
   fi
 done
+if [[ -d "$POLICY_DIR" && ! -L "$POLICY_DIR" ]]; then
+  while IFS= read -r -d "" policy; do
+    if [[ ! -L "$policy" && $(stat -c "%u" "$policy" 2>/dev/null || echo x) == 0 ]]; then runtime_files+=("$policy"); else skipped_files+=("$policy"); fi
+  done < <(find "$POLICY_DIR" -maxdepth 1 -type f -name "*.policy" -print0)
+fi
 
 say "The following LAM-owned files are eligible for removal:"
 printf '  %s\n' "${safe_files[@]:-}"
@@ -95,10 +101,8 @@ if [[ -d "$APP_DIR" && ! -L "$APP_DIR" ]]; then
 fi
 [[ -L "$BIN_LINK" && "$(readlink -f -- "$BIN_LINK" 2>/dev/null || true)" == "$APP_DIR/lam" ]] && rm -f -- "$BIN_LINK"
 # Remove only empty LAM-owned directories; never recursively remove shared parent directories.
-for dir in "$HELPER_DIR" "$AUDIT_DIR" /etc/lam /var/lib/lam; do
+for dir in "$HELPER_DIR" "$AUDIT_DIR" "$POLICY_DIR" /etc/lam /var/lib/lam; do
   [[ -d "$dir" && ! -L "$dir" ]] && rmdir -- "$dir" 2>/dev/null || true
 done
-rm -f -- "$MANIFEST"
-# Self-removal is safe after all work is complete.
-[[ -f "$PURGE_BIN" && ! -L "$PURGE_BIN" ]] && rm -f -- "$PURGE_BIN"
+if [[ -f "$MANIFEST" && ! -L "$MANIFEST" && $(stat -c "%u" "$MANIFEST" 2>/dev/null || echo x) == 0 ]]; then rm -f -- "$MANIFEST"; fi
 say "Purge completed. Review any preserved files listed above."
