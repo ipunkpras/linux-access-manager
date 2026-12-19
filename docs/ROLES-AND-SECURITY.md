@@ -16,7 +16,9 @@ The registry accepts only a fixed role/group identifier syntax and the fixed ser
 
 ## Initialization and repair
 
-Initialization creates missing role groups only when they do not already exist, and records the created group name, GID, and role in `/etc/lam/rbac/managed-groups.tsv` (root-owned mode 0600). Existing untracked groups are treated as conflicts and are never silently adopted. Initialization does not migrate legacy groups or assign users.
+Initialization creates missing role groups only when none of the expected groups conflict, and records group name, GID, and role in `/etc/lam/rbac/managed-groups.tsv` (root-owned mode 0600). Existing untracked groups are treated as conflicts and are never silently adopted.
+
+For upgrades from older LAM releases, use the separate **Adopt existing role groups** action. It explicitly adopts only the exact configured LAM role-group names, creates any missing configured groups, preserves current memberships, and records the ownership manifest. Review all listed memberships first: adopting the Super Admin group means its current members receive unrestricted sudo when the generated policy is installed. Adoption does not migrate legacy group names or assign users to new roles.
 
 Repair operates only on groups present in the ownership manifest. It recreates missing managed groups, refuses unexpected GID changes or untracked groups, preserves memberships for groups that still exist, and rebuilds the managed sudoers file. Legacy groups are intentionally left for manual review.
 
