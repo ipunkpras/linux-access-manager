@@ -86,6 +86,8 @@ else
   die "Non-interactive purge requires --dry-run or an interactive terminal."
 fi
 
+if [[ -L "$BIN_LINK" && "$(readlink -- "$BIN_LINK")" == "$APP_DIR/lam" ]]; then rm -f -- "$BIN_LINK"; fi
+
 # Remove only checksum-matching manifest files and explicitly verified runtime files.
 for path in "${safe_files[@]}" "${runtime_files[@]}"; do rm -f -- "$path"; done
 # Remove helper files only when their checksums were recorded and matched above.
@@ -99,8 +101,11 @@ if [[ -d "$APP_DIR" && ! -L "$APP_DIR" ]]; then
   done < <(find "$APP_DIR" -type f -print0)
   if (( app_safe )); then rm -rf -- "$APP_DIR"; else say "Preserved $APP_DIR because it contains modified or untracked files."; fi
 fi
-[[ -L "$BIN_LINK" && "$(readlink -f -- "$BIN_LINK" 2>/dev/null || true)" == "$APP_DIR/lam" ]] && rm -f -- "$BIN_LINK"
 # Remove only empty LAM-owned directories; never recursively remove shared parent directories.
+for old_dir in /opt/linux-access-manager.backup.* /opt/linux-access-manager.staging.*; do
+  [[ -d "$old_dir" && ! -L "$old_dir" ]] || continue
+  if [[ "$(stat -c "%u" "$old_dir" 2>/dev/null || echo x)" == 0 && -f "$old_dir/VERSION" && -f "$old_dir/lam" && -d "$old_dir/core" ]]; then rm -rf -- "$old_dir"; else say "Preserved unverified directory: $old_dir"; fi
+done
 for dir in "$HELPER_DIR" "$AUDIT_DIR" "$POLICY_DIR" /etc/lam /var/lib/lam; do
   [[ -d "$dir" && ! -L "$dir" ]] && rmdir -- "$dir" 2>/dev/null || true
 done
