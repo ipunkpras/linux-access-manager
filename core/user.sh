@@ -18,12 +18,12 @@ lam_select_user() {
   fi
 
   local display
-  display=$(printf '%-5s %-22s %s\\n' "NO." "USERNAME" "FULL NAME")
-  display+=$'\\n-----------------------------------------------'
+  display=$(printf '%-5s %-22s %s\n' "NO." "USERNAME" "FULL NAME")
+  display+=$'\n-----------------------------------------------'
   local index=0
   for username in "${candidates[@]}"; do
     gecos=$(getent passwd "$username" | cut -d: -f5 | cut -d, -f1)
-    display+=$(printf '\\n%-5s %-22s %s' "$((index+1))" "$username" "$gecos")
+    display+=$(printf '\n%-5s %-22s %s' "$((index+1))" "$username" "$gecos")
     ((index+=1))
   done
   ui_finder "AVAILABLE USERS" "$display" 2
