@@ -46,3 +46,9 @@ grep -q 'lam_rbac_adopt_existing_groups()' "$ROOT/core/rbac.sh" || { echo "Expli
 grep -q 'Adopt existing role groups (upgrade)' "$ROOT/ui/screens.sh" || { echo "Upgrade adoption UX missing"; failed=1; }
 if (( failed )); then exit 1; fi
 echo "All Bash syntax and lifecycle checks passed."
+
+# Runtime regression: missing role groups must be treated as zero members under pipefail.
+bash -c 'set -Eeuo pipefail; source "$1/core/system.sh"; [[ "$(lam_count_group_members __lam_missing_group_for_test__)" == 0 ]]' _ "$ROOT" || { echo "Missing-group dashboard counter regression" >&2; failed=1; }
+grep -q -- '--readonly' "$ROOT/lam" || { echo "Read-only CLI mode missing" >&2; failed=1; }
+grep -q 'ACCESS CONTROL · READ-ONLY' "$ROOT/ui/screens.sh" || { echo "Read-only access menu missing" >&2; failed=1; }
+grep -q 'Mutations disabled' "$ROOT/ui/theme.sh" || { echo "Read-only UI indicator missing" >&2; failed=1; }
