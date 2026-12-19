@@ -80,15 +80,25 @@ ui_menu() {
 ui_prompt() {
   local prompt="$1" destination="$2" value
   printf '%s◇%s %s\n' "$UI_VIOLET" "$UI_RESET" "$prompt"
-  read -r -p "│ " value || return 1
+  printf '%s\n' "  (type :q to go back / cancel)"
+  read -r -p "│ " value || { UI_CANCELLED=1; return 1; }
+  case "$value" in
+    :q|:Q|:back|:BACK|:cancel|:CANCEL) UI_CANCELLED=1; return 1 ;;
+  esac
+  UI_CANCELLED=0
   printf -v "$destination" '%s' "$value"
 }
 
 ui_password_prompt() {
   local prompt="$1" destination="$2" value
   printf '%s◇%s %s\n' "$UI_VIOLET" "$UI_RESET" "$prompt"
-  read -r -s -p "│ " value || return 1
+  printf '%s\n' "  (type :q to go back / cancel)"
+  read -r -s -p "│ " value || { UI_CANCELLED=1; return 1; }
   printf '\n'
+  case "$value" in
+    :q|:Q|:back|:BACK|:cancel|:CANCEL) UI_CANCELLED=1; return 1 ;;
+  esac
+  UI_CANCELLED=0
   printf -v "$destination" '%s' "$value"
 }
 

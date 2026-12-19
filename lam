@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-LAM_VERSION="2.2.7"
+LAM_VERSION="2.2.8"
 LAM_ENTRY="$(readlink -f -- "${BASH_SOURCE[0]}")"
 LAM_ROOT="$(cd -- "$(dirname -- "$LAM_ENTRY")" && pwd -P)"
 export LAM_ROOT LAM_VERSION

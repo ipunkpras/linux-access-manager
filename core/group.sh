@@ -23,7 +23,7 @@ lam_select_group() {
     ((index+=1))
   done
 
-  ui_prompt "$prompt (enter group or number)" input
+  ui_prompt "$prompt (group/number; :q to cancel)" input || return 1
   [[ -n "$input" ]] || { lam_warn "Group cannot be empty."; return 1; }
   if lam_group_exists "$input"; then
     SELECTED_GROUP="$input"
@@ -46,7 +46,7 @@ lam_list_groups() {
 
 lam_create_group() {
   local group
-  ui_prompt "New group name" group
+  ui_prompt "New group name" group || { lam_info "Group creation cancelled."; return 0; }
   lam_valid_name "$group" || { lam_warn "Invalid group name."; return; }
   ! lam_group_exists "$group" || { lam_warn "Group already exists."; return; }
   groupadd "$group" && { lam_audit "GROUP_CREATE" "$group"; lam_success "Group created."; }
@@ -54,9 +54,9 @@ lam_create_group() {
 
 lam_add_user_to_group() {
   local username group
-  lam_select_user "Username" || return
+  lam_select_user "Username" || { lam_info "Group operation cancelled."; return 0; }
   username="$SELECTED_USER"
-  lam_select_group "Group to add user to" || return
+  lam_select_group "Group to add user to" || { lam_info "Group operation cancelled."; return 0; }
   group="$SELECTED_GROUP"
   usermod -aG "$group" "$username" && {
     lam_audit "GROUP_ADD_MEMBER" "$username" "SUCCESS" "group=$group"
@@ -66,9 +66,9 @@ lam_add_user_to_group() {
 
 lam_remove_user_from_group() {
   local username group primary
-  lam_select_user "Username" || return
+  lam_select_user "Username" || { lam_info "Group operation cancelled."; return 0; }
   username="$SELECTED_USER"
-  lam_select_group "Group to remove user from" || return
+  lam_select_group "Group to remove user from" || { lam_info "Group operation cancelled."; return 0; }
   group="$SELECTED_GROUP"
   primary=$(id -gn "$username")
   [[ "$primary" != "$group" ]] || { lam_warn "Cannot remove the primary group with this operation."; return; }

@@ -104,7 +104,7 @@ lam_role_status() {
 
 lam_role_menu() {
   local username choice role
-  lam_select_user "Username to assign a role" || return
+  lam_select_user "Username to assign a role" || { lam_info "Role assignment cancelled."; return 0; }
   username="$SELECTED_USER"
   ui_menu "ASSIGN ROLE: $username" \
     "Super Admin - unrestricted sudo" \

@@ -34,7 +34,7 @@ lam_valid_name() { [[ "$1" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]]; }
 
 lam_confirm() {
   local prompt="$1" answer
-  ui_prompt "$prompt [y/N]" answer
+  ui_prompt "$prompt [y/N]" answer || return 1
   [[ "$answer" =~ ^[Yy]$ ]]
 }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.8
+- Expand Review User into a best-effort security review with account status, group risk indicators, sudo findings, and SSH authorized-key count.
+- Add a consistent `:q`, `:back`, or `:cancel` action to line-based prompts.
+- Apply clean cancellation handling to user selection, group selection, user creation/editing/deletion, group creation/membership, confirmations, and role assignment.
+
 ## v2.2.7
 - Add a numbered group picker to group membership add/remove workflows.
 - Allow group selection by list number or exact group name.
