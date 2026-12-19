@@ -28,7 +28,7 @@ ui_user_screen() {
       0) ui_clear; ui_header; lam_list_regular_users; ui_pause ;;
       1) ui_clear; ui_header; lam_list_system_accounts; ui_pause ;;
       2) ui_clear; ui_header; lam_list_all_accounts; ui_pause ;;
-      3) ui_clear; ui_header; lam_review_user; ui_pause ;;
+      3) ui_clear; ui_header; lam_review_user || lam_warn "User review completed with a warning."; ui_pause ;;
       4) ui_clear; ui_header; lam_create_user; ui_pause ;;
       5) ui_clear; ui_header; lam_edit_user; ui_pause ;;
       6) ui_clear; ui_header; lam_delete_user; ui_pause ;;

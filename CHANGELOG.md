@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.5.3
+- Prevent User Review from terminating the TUI under `set -e`; always return to the user menu after displaying the report.
+- Treat audit-write failure as a warning instead of aborting the review screen.
+
+
 ## v2.5.2
 - Expand User Review with account-expiry, password-lock, shell, SSH-key, and effective sshd authentication indicators.
 - Separate Lock/Unlock Password from Disable/Enable Account actions.
