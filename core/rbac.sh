@@ -192,7 +192,7 @@ lam_generate_sudoers() {
 }
 
 lam_rbac_initialization_plan() {
-  local role group description actions
+  local role group description actions members
   lam_rbac_roles >/dev/null || return 1
   printf '%-20s %-30s %s\n' ROLE GROUP ACTION
   printf '%s\n' '--------------------------------------------------------------------------------'
@@ -201,7 +201,8 @@ lam_rbac_initialization_plan() {
       if lam_rbac_manifest_record "$group" >/dev/null 2>&1; then
         printf '%-20s %-30s %s\n' "$role" "$group" "Verify existing managed group"
       else
-        printf '%-20s %-30s %s\n' "$role" "$group" "CONFLICT: pre-existing/unowned group"
+        members=$(getent group "$group" | awk -F: '{print $4}')
+        printf '%-20s %-30s %s\n' "$role" "$group" "EXISTING: explicit adoption required (members: ${members:-none})"
       fi
     else
       printf '%-20s %-30s %s\n' "$role" "$group" "Create group"
@@ -255,6 +256,56 @@ lam_rbac_initialize() {
   fi
   lam_audit "RBAC_INITIALIZE" "$LAM_RBAC_MANIFEST" "SUCCESS" "created_groups=${#created[@]}"
   lam_success "Managed RBAC initialized. Existing users were not assigned roles."
+}
+
+lam_rbac_adopt_existing_groups() {
+  local role group description actions gid tab manifest_tmp candidate
+  local -a created=()
+  lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; adoption stopped."; return 1; }
+  [[ ! -L /etc/lam && ! -L /etc/lam/rbac && ! -L "$LAM_RBAC_MANIFEST" ]] || {
+    lam_error "RBAC metadata path must not be a symlink."; return 1;
+  }
+  install -d -o root -g root -m 0755 /etc/lam || return 1
+  install -d -o root -g root -m 0700 /etc/lam/rbac || return 1
+  if [[ -e "$LAM_RBAC_MANIFEST" ]]; then
+    lam_rbac_validate_manifest || return 1
+    lam_generate_sudoers
+    return $?
+  fi
+  tab=$(printf '\011')
+  manifest_tmp=$(mktemp /etc/lam/rbac/managed-groups.tsv.XXXXXX) || return 1
+  while IFS="$tab" read -r role group description actions; do
+    if ! getent group "$group" >/dev/null 2>&1; then
+      groupadd "$group" || {
+        lam_error "Could not create missing role group '$group'; rolling back groups created by this operation."
+        for group in "${created[@]}"; do groupdel "$group" 2>/dev/null || true; done
+        rm -f -- "$manifest_tmp"; return 1;
+      }
+      created+=("$group")
+    fi
+    gid=$(getent group "$group" | cut -d: -f3)
+    printf '%s\t%s\t%s\n' "$group" "$gid" "$role" >> "$manifest_tmp"
+  done < <(lam_rbac_roles)
+  chown root:root "$manifest_tmp" && chmod 0600 "$manifest_tmp" || {
+    for group in "${created[@]}"; do groupdel "$group" 2>/dev/null || true; done
+    rm -f -- "$manifest_tmp"; return 1;
+  }
+  candidate=$(lam_rbac_build_sudoers_candidate) || {
+    for group in "${created[@]}"; do groupdel "$group" 2>/dev/null || true; done
+    rm -f -- "$manifest_tmp"; return 1;
+  }
+  mv -f -- "$manifest_tmp" "$LAM_RBAC_MANIFEST" || {
+    rm -f -- "$manifest_tmp" "$candidate"
+    for group in "${created[@]}"; do groupdel "$group" 2>/dev/null || true; done
+    return 1;
+  }
+  lam_rbac_install_candidate "$candidate" || {
+    rm -f -- "$candidate" "$LAM_RBAC_MANIFEST"
+    for group in "${created[@]}"; do groupdel "$group" 2>/dev/null || true; done
+    return 1;
+  }
+  lam_audit "RBAC_ADOPT" "$LAM_RBAC_MANIFEST" "SUCCESS" "adopted_existing_groups; created_missing=${#created[@]}"
+  lam_success "Existing role groups adopted. Their memberships were preserved and are now managed by LAM."
 }
 
 lam_rbac_health_check() {
