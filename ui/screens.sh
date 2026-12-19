@@ -68,6 +68,7 @@ lam_main() {
   lam_require_commands
   lam_detect_system
   lam_ensure_role_groups
+  lam_generate_sudoers || lam_die "Initial RBAC sudoers policy validation/installation failed."
 
   while true; do
     ui_clear

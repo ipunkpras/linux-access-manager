@@ -1,4 +1,4 @@
-# Linux Access Manager (LAM) v2.2.10
+# Linux Access Manager (LAM) v2.2.11
 
 Standalone Bash TUI for managing local Linux users, groups, LAM-managed role membership, sudoers policy, audit logs, and system information.
 

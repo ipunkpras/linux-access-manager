@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.11
+- Rename managed RBAC groups to the `lam-dtc-*` namespace.
+- Ensure all five managed role groups during startup and generate/validate the LAM sudoers policy.
+- Migrate memberships from legacy role groups; remove empty legacy groups and retain legacy groups used as primary groups.
+
 ## v2.2.10 installer hardening
 - Copy VERSION manifest into the installation and verify installed manifest and launcher versions after activation.
 - Print the exact source commit used by Quickstart.
