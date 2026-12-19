@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.2.7
+- Add a numbered group picker to group membership add/remove workflows.
+- Allow group selection by list number or exact group name.
+
 ## v2.2.6
 - Show a numbered list of regular Linux users before shared username-selection prompts.
 - Allow selection by list number or exact username across user, group-membership, and role-assignment workflows.

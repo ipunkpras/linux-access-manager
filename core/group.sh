@@ -1,5 +1,41 @@
 #!/usr/bin/env bash
 
+lam_select_group() {
+  local prompt="${1:-Group}" input group gid
+  local -a candidates=()
+
+  while IFS=: read -r group _ gid _; do
+    [[ -n "$group" ]] || continue
+    candidates+=("$group")
+  done < <(getent group)
+
+  printf "\n%s\n" "Available groups:"
+  if (("${#candidates[@]}" == 0)); then
+    lam_warn "No groups found."
+    return 1
+  fi
+  printf "%-5s %-26s %s\n" "NO." "GROUP" "GID"
+  printf "%s\n" "-----------------------------------------------"
+  local index=0
+  for group in "${candidates[@]}"; do
+    gid=$(getent group "$group" | cut -d: -f3)
+    printf "%-5s %-26s %s\n" "$((index+1))" "$group" "$gid"
+    ((index+=1))
+  done
+
+  ui_prompt "$prompt (enter group or number)" input
+  [[ -n "$input" ]] || { lam_warn "Group cannot be empty."; return 1; }
+  if lam_group_exists "$input"; then
+    SELECTED_GROUP="$input"
+    return 0
+  fi
+  if [[ "$input" =~ ^[0-9]+$ ]] && (( input >= 1 && input <= ${#candidates[@]} )); then
+    SELECTED_GROUP="${candidates[$((input-1))]}"
+    return 0
+  fi
+  lam_warn "Group not found in the displayed list."
+  return 1
+}
 lam_list_groups() {
   printf '%-24s %-8s %s\n' GROUP GID MEMBERS
   printf '%s\n' '--------------------------------------------------------------------------'
@@ -20,8 +56,8 @@ lam_add_user_to_group() {
   local username group
   lam_select_user "Username" || return
   username="$SELECTED_USER"
-  ui_prompt "Existing group name" group
-  lam_group_exists "$group" || { lam_warn "Group does not exist."; return; }
+  lam_select_group "Group to add user to" || return
+  group="$SELECTED_GROUP"
   usermod -aG "$group" "$username" && {
     lam_audit "GROUP_ADD_MEMBER" "$username" "SUCCESS" "group=$group"
     lam_success "User added. New membership applies after a new login."
@@ -32,8 +68,8 @@ lam_remove_user_from_group() {
   local username group primary
   lam_select_user "Username" || return
   username="$SELECTED_USER"
-  ui_prompt "Group name to remove" group
-  lam_group_exists "$group" || { lam_warn "Group does not exist."; return; }
+  lam_select_group "Group to remove user from" || return
+  group="$SELECTED_GROUP"
   primary=$(id -gn "$username")
   [[ "$primary" != "$group" ]] || { lam_warn "Cannot remove the primary group with this operation."; return; }
   gpasswd -d "$username" "$group" && {
