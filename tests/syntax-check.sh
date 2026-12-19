@@ -38,5 +38,7 @@ grep -q 'secure_registry()' "$ROOT/helpers/lam-service" || { echo "Service regis
 grep -q 'RBAC Initialization' "$ROOT/ui/screens.sh" || { echo "Dedicated RBAC initialization UX missing"; failed=1; }
 grep -q 'RBAC Health Check' "$ROOT/ui/screens.sh" || { echo "Dedicated RBAC health-check UX missing"; failed=1; }
 grep -q 'RBAC Configuration Repair' "$ROOT/ui/screens.sh" || { echo "Dedicated RBAC repair UX missing"; failed=1; }
+grep -q '/etc/lam/rbac/managed-groups.tsv' "$ROOT/lam-purge.sh" || { echo "Purge does not include RBAC ownership manifest"; failed=1; }
+grep -q '/etc/lam/services.tsv' "$ROOT/lam-purge.sh" || { echo "Purge does not include canonical service registry"; failed=1; }
 if (( failed )); then exit 1; fi
 echo "All Bash syntax and lifecycle checks passed."
