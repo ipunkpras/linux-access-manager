@@ -18,7 +18,7 @@ The registry accepts only a fixed role/group identifier syntax and the fixed ser
 
 Initialization creates missing role groups only when they do not already exist, and records the created group name, GID, and role in `/etc/lam/rbac/managed-groups.tsv` (root-owned mode 0600). Existing untracked groups are treated as conflicts and are never silently adopted. Initialization does not migrate legacy groups or assign users.
 
-Repair operates only on groups present in the ownership manifest. It recreates missing managed groups, refuses unexpected GID changes or untracked groups, preserves existing memberships, and rebuilds the managed sudoers file. Legacy groups are intentionally left for manual review.
+Repair operates only on groups present in the ownership manifest. It recreates missing managed groups, refuses unexpected GID changes or untracked groups, preserves memberships for groups that still exist, and rebuilds the managed sudoers file. Legacy groups are intentionally left for manual review.
 
 ## Service authorization
 
