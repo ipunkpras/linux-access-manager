@@ -62,6 +62,13 @@ lam_rbac_manifest_record() {
   awk -F '\t' -v g="$group" '$1==g {print $2 "\t" $3; found=1} END{if(!found) exit 1}' "$LAM_RBAC_MANIFEST"
 }
 
+
+lam_rbac_manifest_gid() {
+  local group="$1"
+  [[ -r "$LAM_RBAC_MANIFEST" && ! -L "$LAM_RBAC_MANIFEST" ]] || return 1
+  awk -F '\t' -v g="$group" '$1 == g { print $2; found=1 } END { if (!found) exit 1 }' "$LAM_RBAC_MANIFEST"
+}
+
 lam_rbac_metadata_paths_secure() {
   [[ -d /etc/lam && ! -L /etc/lam && "$(stat -c '%U:%G:%a' /etc/lam 2>/dev/null)" == "root:root:755" ]] || {
     lam_error "/etc/lam must be a root-owned directory with mode 0755."; return 1;
@@ -105,10 +112,11 @@ lam_rbac_validate_manifest() {
 
 lam_rbac_build_sudoers_candidate() {
   local tmp role group description actions scope owner unit extra action helper alias super_group
-  local registry_rows user_record user_uid joined tab
+  local registry_rows user_record user_uid joined tab super_gid group_gid
   local -a commands=() action_list=()
   tab=$(printf '\011')
   lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; refusing to generate sudoers."; return 1; }
+  lam_rbac_validate_manifest || { lam_error "A valid ownership manifest is required before generating numeric-GID sudoers rules."; return 1; }
   lam_have visudo || { lam_warn "visudo is unavailable; cannot safely install sudo policy."; return 1; }
   [[ -x "$LAM_SERVICE_HELPER" && -x "$LAM_SERVICE_ADMIN_HELPER" && -x "$LAM_SERVICE_OPERATOR_HELPER" ]] || {
     lam_warn "LAM service helpers are not installed."; return 1;
@@ -117,12 +125,14 @@ lam_rbac_build_sudoers_candidate() {
   install -d -o root -g root -m 0755 "$(dirname "$LAM_SUDOERS")" || return 1
   tmp=$(mktemp "${LAM_SUDOERS}.tmp.XXXXXX") || return 1
   super_group=$(lam_role_group super-admin) || { rm -f -- "$tmp"; return 1; }
+  super_gid=$(lam_rbac_manifest_gid "$super_group") || { rm -f -- "$tmp"; lam_error "Missing manifest GID for super-admin group."; return 1; }
   {
     printf '# Managed by Linux Access Manager. Do not edit manually.\n'
-    printf '%%%s ALL=(ALL:ALL) ALL\n' "$super_group"
+    printf '%%#%s ALL=(ALL:ALL) ALL\n' "$super_gid"
     while IFS="$tab" read -r role group description actions; do
       [[ "$role" == super-admin || "$actions" == none || "$actions" == ALL ]] && continue
       commands=()
+      if [[ -n "$registry_rows" ]]; then
       while IFS="$tab" read -r scope owner unit extra; do
         [[ -n "$scope" && -n "$owner" && -n "$unit" && -z "$extra" ]] || {
           lam_error "Malformed service registry row; refusing to generate sudoers."
@@ -151,12 +161,14 @@ lam_rbac_build_sudoers_candidate() {
           commands+=("$helper $action $scope $owner $unit")
         done
       done <<< "$registry_rows"
+      fi
       if (("${#commands[@]}" > 0)); then
         alias="LAM_ROLE_${role^^}"
         alias="${alias//-/_}"
         joined=$(IFS=', '; printf '%s' "${commands[*]}")
+        group_gid=$(lam_rbac_manifest_gid "$group") || { lam_error "Missing manifest GID for role group '$group'."; rm -f -- "$tmp"; return 1; }
         printf '\nCmnd_Alias %s_CMDS = %s\n' "$alias" "$joined"
-        printf '%%%s ALL=(root) %s_CMDS\n' "$group" "$alias"
+        printf '%%#%s ALL=(root) %s_CMDS\n' "$group_gid" "$alias"
       fi
     done < <(lam_rbac_roles)
     printf '\n# Read-only roles receive no sudo grant from LAM.\n'
@@ -290,12 +302,13 @@ lam_rbac_adopt_existing_groups() {
     for group in "${created[@]}"; do groupdel "$group" 2>/dev/null || true; done
     rm -f -- "$manifest_tmp"; return 1;
   }
-  candidate=$(lam_rbac_build_sudoers_candidate) || {
-    for group in "${created[@]}"; do groupdel "$group" 2>/dev/null || true; done
-    rm -f -- "$manifest_tmp"; return 1;
-  }
   mv -f -- "$manifest_tmp" "$LAM_RBAC_MANIFEST" || {
-    rm -f -- "$manifest_tmp" "$candidate"
+    rm -f -- "$manifest_tmp"
+    for group in "${created[@]}"; do groupdel "$group" 2>/dev/null || true; done
+    return 1;
+  }
+  candidate=$(lam_rbac_build_sudoers_candidate) || {
+    rm -f -- "$LAM_RBAC_MANIFEST"
     for group in "${created[@]}"; do groupdel "$group" 2>/dev/null || true; done
     return 1;
   }
