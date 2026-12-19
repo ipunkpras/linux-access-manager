@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.4
+- Add case-insensitive finder to long read-only TUI lists: account lists, groups, service attachments/discovery, role policy, audit events, and system information.
+- Keep table headers visible and support repeated filtering or returning to the previous menu with :q.
+
+
 ## v2.5.3
 - Prevent User Review from terminating the TUI under `set -e`; always return to the user menu after displaying the report.
 - Treat audit-write failure as a warning instead of aborting the review screen.
