@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.6
+- Integrate user/group search and selection into one interactive loop; users can filter and select without exiting Finder first.
+- Number selection applies to the currently filtered results; exact username/group selection is supported; :q cancels directly.
+
+
 ## 2.5.5
 - Apply subdued Dim + Muted styling to the explanatory finder prompt hint while keeping the actionable "Find text" label prominent.
 - Because all list screens use the shared finder, the styling is consistent across account, group, service, role policy, audit, and system-information views.
