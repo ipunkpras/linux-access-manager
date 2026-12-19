@@ -23,5 +23,6 @@ grep -q 'inspection-only startup' "$ROOT/ui/screens.sh" || { echo "Inspection-on
 ! grep -q 'lam_ensure_role_groups' "$ROOT/ui/screens.sh" || grep -q 'Initialize/repair managed RBAC' "$ROOT/ui/screens.sh" || { echo "RBAC initialization is not explicit"; failed=1; }
 grep -q 'lam_service_select attach' "$ROOT/core/rbac.sh" || { echo "Integrated service selection missing"; failed=1; }
 grep -q 'USER DELETION REVIEW' "$ROOT/core/user.sh" || { echo "User deletion review missing"; failed=1; }
+grep -q 'ROLE ASSIGNMENT REVIEW' "$ROOT/core/rbac.sh" || { echo "Role assignment review missing"; failed=1; }
 if (( failed )); then exit 1; fi
 echo "All Bash syntax and lifecycle checks passed."
