@@ -1,37 +1,61 @@
 #!/usr/bin/env bash
-# Linux Access Manager installer/updater v2.2.1
+# Linux Access Manager installer/updater v2.2.2
 set -Eeuo pipefail
 IFS=$'\n\t'
-APP_VERSION="2.2.1"
+
+APP_VERSION="2.2.2"
 APP="linux-access-manager"
 INSTALL_DIR="/opt/$APP"
 BIN_LINK="/usr/local/bin/lam"
-ARCHIVE_URL="https://github.com/ipunkpras/linux-access-manager/archive/refs/heads/main.zip"
-say(){ printf '\033[1;34m[INFO]\033[0m %s\n' "$*"; }
-die(){ printf '\033[1;31m[ERROR]\033[0m %s\n' "$*" >&2; exit 1; }
-[[ ${EUID:-$(id -u)} -eq 0 ]] || die "Run with sudo."
+REF="${LAM_REF:-main}"
+ARCHIVE_URL="https://github.com/ipunkpras/linux-access-manager/archive/refs/heads/${REF}.zip"
+
+say() { printf '[INFO] %s\n' "$*"; }
+die() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
+
+[[ ${EUID:-$(id -u)} -eq 0 ]] || die "Run with sudo/root."
 command -v curl >/dev/null 2>&1 || die "curl is required."
-command -v unzip >/dev/null 2>&1 || die "unzip is required. No packages are installed automatically."
+command -v unzip >/dev/null 2>&1 || die "unzip is required."
+command -v bash >/dev/null 2>&1 || die "bash is required."
+
 TMP="$(mktemp -d)"
 STAGE="${INSTALL_DIR}.staging.$$"
 BACKUP="${INSTALL_DIR}.backup.$(date +%Y%m%d%H%M%S)"
-cleanup(){ rm -rf -- "$TMP" "$STAGE"; }
+LINK_TMP="${BIN_LINK}.tmp.$$"
+HAD_OLD=0
+cleanup() { rm -rf -- "$TMP" "$STAGE"; rm -f -- "$LINK_TMP"; }
 trap cleanup EXIT
-curl -fsSL "$ARCHIVE_URL" -o "$TMP/source.zip"
-unzip -q "$TMP/source.zip" -d "$TMP/source"
-SRC="$TMP/source/linux-access-manager-main"
-[[ -f "$SRC/lam" && -d "$SRC/core" && -d "$SRC/ui" ]] || die "Source tree is incomplete."
+
+curl --proto '=https' --tlsv1.2 -fsSL "$ARCHIVE_URL" -o "$TMP/source.zip" || die "Could not download source archive."
+unzip -q "$TMP/source.zip" -d "$TMP/source" || die "Could not extract source archive."
+SRC="$TMP/source/linux-access-manager-${REF}"
+[[ -f "$SRC/lam" && -d "$SRC/core" && -d "$SRC/ui" && -d "$SRC/config" ]] || die "Source tree is incomplete."
+for required in core/common.sh core/system.sh core/audit.sh core/user.sh core/group.sh core/rbac.sh ui/theme.sh ui/menu.sh ui/screens.sh config/roles.md; do
+  [[ -f "$SRC/$required" ]] || die "Required source file missing: $required"
+done
 while IFS= read -r -d '' file; do bash -n "$file" || die "Syntax check failed: $file"; done < <(find "$SRC" -type f \( -name '*.sh' -o -name lam \) -print0)
-mkdir -p "$STAGE"
-cp -a "$SRC/lam" "$SRC/core" "$SRC/ui" "$SRC/config" "$SRC/README.md" "$SRC/CHANGELOG.md" "$SRC/LICENSE" "$STAGE/"
+
+install -d -o root -g root -m 0755 "$STAGE"
+cp -a "$SRC/lam" "$SRC/core" "$SRC/ui" "$SRC/config" "$SRC/README.md" "$SRC/CHANGELOG.md" "$STAGE/"
 chmod 0755 "$STAGE/lam"
-if [[ -e "$INSTALL_DIR" ]]; then mv "$INSTALL_DIR" "$BACKUP"; fi
-if ! mv "$STAGE" "$INSTALL_DIR"; then
-  [[ ! -e "$BACKUP" ]] || mv "$BACKUP" "$INSTALL_DIR"
-  die "Activation failed; previous install restored."
+
+if [[ -e "$INSTALL_DIR" && ! -L "$INSTALL_DIR" ]]; then
+  mv -- "$INSTALL_DIR" "$BACKUP"
+  HAD_OLD=1
 fi
-mkdir -p "$(dirname "$BIN_LINK")"
-ln -sfn "$INSTALL_DIR/lam" "$BIN_LINK"
+if ! mv -- "$STAGE" "$INSTALL_DIR"; then
+  if (( HAD_OLD )); then mv -- "$BACKUP" "$INSTALL_DIR"; fi
+  die "Activation failed; previous installation restored."
+fi
+
+install -d -o root -g root -m 0755 "$(dirname "$BIN_LINK")"
+ln -s "$INSTALL_DIR/lam" "$LINK_TMP"
+if ! mv -Tf -- "$LINK_TMP" "$BIN_LINK"; then
+  rm -rf -- "$INSTALL_DIR"
+  if (( HAD_OLD )); then mv -- "$BACKUP" "$INSTALL_DIR"; fi
+  die "Could not activate command symlink; previous installation restored."
+fi
+
 say "Linux Access Manager $APP_VERSION installed successfully."
-[[ ! -e "$BACKUP" ]] || say "Previous installation backup: $BACKUP"
+(( HAD_OLD == 0 )) || say "Previous installation backup: $BACKUP"
 say "Run: sudo lam"

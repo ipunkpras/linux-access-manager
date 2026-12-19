@@ -21,39 +21,36 @@ lam_remove_managed_roles() {
 }
 
 lam_generate_sudoers() {
-  local tmp systemctl journalctl
+  local tmp systemctl
   lam_have visudo || { lam_warn "visudo is unavailable; cannot safely install sudo policy."; return 1; }
-  tmp=$(mktemp) || return 1
+  install -d -o root -g root -m 0755 "$(dirname "$LAM_SUDOERS")" || return 1
+  tmp=$(mktemp "${LAM_SUDOERS}.tmp.XXXXXX") || return 1
   systemctl=$(command -v systemctl 2>/dev/null || true)
-  journalctl=$(command -v journalctl 2>/dev/null || true)
 
   {
     printf '# Managed by Linux Access Manager. Do not edit manually.\n'
     printf '%%%s ALL=(ALL:ALL) ALL\n' "$LAM_ADMIN_GROUP"
-
     if [[ -n "$systemctl" ]]; then
       printf '\nCmnd_Alias LAM_ADMIN_CMDS = %s status nginx, %s restart nginx, %s reload nginx\n' "$systemctl" "$systemctl" "$systemctl"
       printf '%%%s ALL=(root) LAM_ADMIN_CMDS\n' "$LAM_RESTRICTED_GROUP"
-
       printf '\nCmnd_Alias LAM_OPERATOR_CMDS = %s status nginx, %s restart nginx\n' "$systemctl" "$systemctl"
       printf '%%%s ALL=(root) LAM_OPERATOR_CMDS\n' "$LAM_OPERATOR_GROUP"
     fi
-
-    if [[ -n "$journalctl" ]]; then
-      printf '\n# Journal access is intentionally not granted through sudo by default.\n'
-    fi
+    printf '\n# Developer and Read Only roles receive no sudo grant from LAM.\n'
   } > "$tmp"
-  chmod 0440 "$tmp"
 
+  chmod 0440 "$tmp"
   if ! visudo -cf "$tmp" >/dev/null 2>&1; then
-    rm -f "$tmp"
+    rm -f -- "$tmp"
     lam_audit "SUDOERS_UPDATE" "$LAM_SUDOERS" "FAILED" "visudo validation failed"
     lam_error "Generated sudoers file failed validation; existing policy was not changed."
     return 1
   fi
-
-  install -o root -g root -m 0440 "$tmp" "$LAM_SUDOERS"
-  rm -f "$tmp"
+  chown root:root "$tmp" && chmod 0440 "$tmp" && mv -f -- "$tmp" "$LAM_SUDOERS" || {
+    rm -f -- "$tmp"
+    lam_error "Could not atomically install sudoers policy."
+    return 1
+  }
   if ! visudo -cf "$LAM_SUDOERS" >/dev/null 2>&1; then
     lam_error "Final sudoers validation failed. Check $LAM_SUDOERS immediately."
     lam_audit "SUDOERS_UPDATE" "$LAM_SUDOERS" "FAILED" "final validation failed"
@@ -63,40 +60,44 @@ lam_generate_sudoers() {
 }
 
 lam_assign_role() {
-  local username="$1" role="$2" group
+  local username="$1" role="$2" group old_group
+  local -a old_roles=()
   lam_user_exists "$username" || { lam_warn "User does not exist."; return 1; }
   group=$(lam_role_group "$role") || { lam_warn "Unknown role."; return 1; }
   [[ "$username" != root || "$role" == super-admin ]] || { lam_warn "Refusing to downgrade root."; return 1; }
 
   lam_ensure_role_groups
-  lam_remove_managed_roles "$username" || { lam_error "Could not remove previous LAM role memberships."; return 1; }
-  usermod -aG "$group" "$username" || return 1
+  # Capture current managed memberships so a failed update can be rolled back.
+  for old_group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_DEVELOPER_GROUP" "$LAM_READONLY_GROUP"; do
+    if id -nG "$username" 2>/dev/null | tr ' ' '\n' | grep -Fxq "$old_group"; then
+      old_roles+=("$old_group")
+    fi
+  done
 
-  if ! lam_generate_sudoers; then
-    lam_warn "Role group membership was changed, but sudoers policy could not be refreshed."
+  # Generate and validate the policy before changing account membership.
+  lam_generate_sudoers || { lam_warn "Role assignment cancelled: sudoers policy could not be validated."; return 1; }
+
+  if ! lam_remove_managed_roles "$username" || ! usermod -aG "$group" "$username"; then
+    lam_warn "Role update failed; restoring previous LAM role memberships."
+    lam_remove_managed_roles "$username" || true
+    for old_group in "${old_roles[@]}"; do usermod -aG "$old_group" "$username" || lam_error "Rollback failed for group $old_group"; done
+    lam_audit "ROLE_ASSIGNMENT" "$username" "FAILED" "membership update failed; rollback attempted"
+    return 1
   fi
+
   lam_audit "ROLE_ASSIGNMENT" "$username" "SUCCESS" "role=$role group=$group"
   lam_success "Role '$role' assigned to '$username'. User must start a new login session."
-
   case "$role" in
-    developer)
-      lam_warn "Developer group membership alone does not grant application-directory access. Configure per-application ownership/ACL separately."
-      ;;
-    readonly)
-      lam_warn "Read Only means no sudo grant from LAM. It does not make the filesystem globally read-only."
-      ;;
-    administrator|operator)
-      lam_warn "Restricted sudo is limited to the explicit commands in the generated sudoers policy. Review command paths and service names for this host."
-      ;;
+    developer) lam_warn "Developer group membership alone does not grant application-directory access. Configure per-application ownership/ACL separately." ;;
+    readonly) lam_warn "Read Only means no sudo grant from LAM. It does not make the filesystem globally read-only." ;;
+    administrator|operator) lam_warn "Restricted sudo is limited to explicit commands in the generated policy. Review command paths and services for this host." ;;
   esac
 }
 
 lam_role_status() {
   local group
   printf '%s\n' "LAM managed role groups:"
-  for group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_DEVELOPER_GROUP" "$LAM_READONLY_GROUP"; do
-    getent group "$group" || true
-  done
+  for group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_DEVELOPER_GROUP" "$LAM_READONLY_GROUP"; do getent group "$group" || true; done
   printf '\n%s\n' "Managed sudoers file:"
   if [[ -r "$LAM_SUDOERS" ]]; then cat "$LAM_SUDOERS"; else printf 'Not installed.\n'; fi
 }
@@ -118,6 +119,7 @@ lam_role_menu() {
     2) role=operator ;;
     3) role=developer ;;
     4) role=readonly ;;
+    *) return 1 ;;
   esac
   printf '\nSelected role: %s\n' "$role"
   lam_warn "LAM only removes memberships in its own role groups. It does not revoke custom sudoers rules, wheel/sudo membership, capabilities, container-daemon access, or external privilege paths."

@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.2.2
+- Resolve the launcher path when invoked through a symlink.
+- Restore terminal cursor visibility during cleanup and menu exits.
+- Replace legacy menu input parsing with safer arrow-key/Esc handling and incremental row updates.
+- Validate sudoers policy before changing role membership and attempt membership rollback on failure.
+- Write audit events with JSON control-character escaping.
+- Fix installer source validation and remove the nonexistent LICENSE copy requirement.
+- Remove merge-conflict markers from the syntax test.
+
 ## v2.2.1
 - Fix Escape parsing to return to the parent menu.
 - Avoid Bash errexit when selection returns to index zero.

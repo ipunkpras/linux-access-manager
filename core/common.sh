@@ -17,7 +17,6 @@ lam_info()    { printf '%s◆%s %s\n' "$UI_CYAN" "$UI_RESET" "$*"; }
 lam_success() { printf '%s✔%s %s\n' "$UI_GREEN" "$UI_RESET" "$*"; }
 lam_warn()    { printf '%s!%s %s\n' "$UI_YELLOW" "$UI_RESET" "$*" >&2; }
 lam_error()   { printf '%s✖%s %s\n' "$UI_RED" "$UI_RESET" "$*" >&2; }
-
 lam_die() { lam_error "$*"; exit 1; }
 
 lam_require_root() {
@@ -26,14 +25,12 @@ lam_require_root() {
 
 lam_require_commands() {
   local cmd
-  for cmd in getent id useradd usermod userdel groupadd gpasswd passwd awk grep cut date install; do
+  for cmd in getent id useradd usermod userdel groupadd gpasswd passwd awk grep cut date install readlink; do
     lam_have "$cmd" || lam_die "Required system command is missing: $cmd"
   done
 }
 
-lam_valid_name() {
-  [[ "$1" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]]
-}
+lam_valid_name() { [[ "$1" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]]; }
 
 lam_confirm() {
   local prompt="$1" answer
@@ -51,13 +48,30 @@ lam_ensure_role_groups() {
 }
 
 lam_json_escape() {
-  local value=${1-}
-  value=${value//\\/\\\\}
-  value=${value//\"/\\\"}
-  value=${value//$'\n'/\\n}
-  value=${value//$'\r'/\\r}
-  value=${value//$'\t'/\\t}
-  printf '%s' "$value"
+  local value="${1-}" out='' char code hex i
+  local LC_ALL=C
+  for ((i=0; i<${#value}; i++)); do
+    char="${value:i:1}"
+    case "$char" in
+      '"') out+='\\"' ;;
+      '\\') out+='\\\\' ;;
+      $'\b') out+='\\b' ;;
+      $'\f') out+='\\f' ;;
+      $'\n') out+='\\n' ;;
+      $'\r') out+='\\r' ;;
+      $'\t') out+='\\t' ;;
+      *)
+        printf -v code '%d' "'$char"
+        if (( code < 32 )); then
+          printf -v hex '%02X' "$code"
+          out+="\\u00$hex"
+        else
+          out+="$char"
+        fi
+        ;;
+    esac
+  done
+  printf '%s' "$out"
 }
 
 lam_uid_min() {

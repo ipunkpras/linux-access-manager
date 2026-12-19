@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Linux Access Manager v2.1.0 - Native Bash TUI
-# No Gum, Node.js, Python, npm, or external UI framework required.
+# Linux Access Manager v2.2.2 - Native Bash TUI
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-LAM_VERSION="2.1.0"
-LAM_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+LAM_VERSION="2.2.2"
+LAM_ENTRY="$(readlink -f -- "${BASH_SOURCE[0]}")"
+LAM_ROOT="$(cd -- "$(dirname -- "$LAM_ENTRY")" && pwd -P)"
 export LAM_ROOT LAM_VERSION
 
 for module in \
@@ -24,9 +24,8 @@ for module in \
 done
 
 lam_cleanup() {
-  if [[ -t 0 ]]; then
-    stty sane 2>/dev/null || true
-  fi
+  if [[ -t 0 ]]; then stty sane 2>/dev/null || true; fi
+  printf '\033[?25h'
   printf '%s' "${UI_RESET:-}"
 }
 trap lam_cleanup EXIT

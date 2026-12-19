@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 
-# Keyboard menu: arrows or j/k, Enter to select, q/Esc to go back.
-# If stdin/stdout are not a TTY, fall back to numbered prompts.
+# Native keyboard menu. Arrows or j/k navigate; Enter selects; q/Esc returns.
 ui_menu() {
   local title="$1"; shift
   local -a options=("$@")
-  local selected=0 key seq i
+  local selected=0 key seq i row old_selected
   UI_RESULT=-1
+  (("${#options[@]}" > 0)) || return 1
 
   if [[ ! -t 0 || ! -t 1 ]]; then
     printf '\n%s\n' "$title"
@@ -20,38 +20,59 @@ ui_menu() {
     return 0
   fi
 
-  while true; do
-    ui_clear
-    ui_header
-    printf '\n  %s%s%s\n\n' "$UI_BOLD" "$title" "$UI_RESET"
-    for i in "${!options[@]}"; do
-      if (( i == selected )); then
-        printf '  %s› %s%s%s\n' "$UI_CYAN" "$UI_BOLD" "${options[$i]}" "$UI_RESET"
-      else
-        printf '    %s\n' "${options[$i]}"
-      fi
-    done
-    printf '\n'
-    ui_rule
-    printf '  %s↑/↓ Navigate   Enter Select   q/Esc Back%s\n' "$UI_MUTED" "$UI_RESET"
+  ui_clear
+  ui_header
+  printf '\n  %s%s%s\n\n' "$UI_BOLD" "$title" "$UI_RESET"
+  for i in "${!options[@]}"; do
+    if (( i == selected )); then
+      printf '  %s› %s%s%s\n' "$UI_CYAN" "$UI_BOLD" "${options[$i]}" "$UI_RESET"
+    else
+      printf '    %s\n' "${options[$i]}"
+    fi
+  done
+  printf '\n'
+  ui_rule
+  printf '  %s↑/↓ Navigate   Enter Select   q/Esc Back%s\n' "$UI_MUTED" "$UI_RESET"
+  printf '\033[?25l'
 
+  while true; do
     key=''
-    IFS= read -rsn1 key || return 1
+    IFS= read -rsn1 key || { printf '\033[?25h'; return 1; }
+    old_selected=$selected
     case "$key" in
       $'\x1b')
         seq=''
-        IFS= read -rsn2 -t 0.15 seq || true
-        case "$seq" in
-          '[A') (( selected > 0 )) && ((selected-=1)) ;;
-          '[B') (( selected < ${#options[@]}-1 )) && ((selected+=1)) ;;
-          *) return 1 ;;
-        esac
+        IFS= read -rsn1 -t 0.15 seq || true
+        if [[ "$seq" == "[" ]]; then
+          key=''
+          IFS= read -rsn1 -t 0.15 key || true
+          case "$key" in
+            A) (( selected > 0 )) && selected=$((selected-1)) ;;
+            B) (( selected < ${#options[@]}-1 )) && selected=$((selected+1)) ;;
+            *) ;;
+          esac
+        else
+          printf '\033[?25h'
+          return 1
+        fi
         ;;
-      k|K) (( selected > 0 )) && ((selected-=1)) ;;
-      j|J) (( selected < ${#options[@]}-1 )) && ((selected+=1)) ;;
-      '') UI_RESULT=$selected; return 0 ;;
-      q|Q) return 1 ;;
+      k|K) (( selected > 0 )) && selected=$((selected-1)) ;;
+      j|J) (( selected < ${#options[@]}-1 )) && selected=$((selected+1)) ;;
+      '') UI_RESULT=$selected; printf '\033[?25h'; return 0 ;;
+      q|Q) printf '\033[?25h'; return 1 ;;
     esac
+
+    if (( selected != old_selected )); then
+      for i in "$old_selected" "$selected"; do
+        row=$((9+i))
+        printf '\033[%s;1H\033[2K' "$row"
+        if (( i == selected )); then
+          printf '  %s› %s%s%s' "$UI_CYAN" "$UI_BOLD" "${options[$i]}" "$UI_RESET"
+        else
+          printf '    %s' "${options[$i]}"
+        fi
+      done
+    fi
   done
 }
 

@@ -5,17 +5,15 @@ lam_audit() {
   local actor timestamp
   actor="${SUDO_USER:-root}"
   timestamp=$(date -Is 2>/dev/null || date '+%Y-%m-%dT%H:%M:%S%z')
-  mkdir -p "$LAM_LOG_DIR" || return 1
-  chown root:root "$LAM_LOG_DIR" 2>/dev/null || true
-  chmod 0700 "$LAM_LOG_DIR"
-  printf '{"timestamp":"%s","actor":"%s","action":"%s","target":"%s","result":"%s","detail":"%s"}\n' \
+  install -d -o root -g root -m 0700 "$LAM_LOG_DIR" || return 1
+  (umask 077; printf '{"timestamp":"%s","actor":"%s","action":"%s","target":"%s","result":"%s","detail":"%s"}\n' \
     "$(lam_json_escape "$timestamp")" \
     "$(lam_json_escape "$actor")" \
     "$(lam_json_escape "$action")" \
     "$(lam_json_escape "$target")" \
     "$(lam_json_escape "$result")" \
-    "$(lam_json_escape "$detail")" >> "$LAM_AUDIT_LOG"
-  chown root:root "$LAM_AUDIT_LOG" 2>/dev/null || true
+    "$(lam_json_escape "$detail")" >> "$LAM_AUDIT_LOG") || return 1
+  chown root:root "$LAM_AUDIT_LOG" 2>/dev/null || return 1
   chmod 0600 "$LAM_AUDIT_LOG"
 }
 
