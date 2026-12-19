@@ -33,7 +33,7 @@ say "Validating Bash syntax..."
 while IFS= read -r -d '' file; do bash -n "$file" || die "Syntax validation failed: $file"; done < <(find "$SRC" -type f \( -name '*.sh' -o -name lam \) -print0)
 say "Staging installation..."
 install -d -o root -g root -m 0755 "$STAGE"
-cp -a "$SRC/lam" "$SRC/core" "$SRC/ui" "$SRC/config" "$SRC/README.md" "$SRC/CHANGELOG.md" "$STAGE/"
+cp -a "$SRC/VERSION" "$SRC/lam" "$SRC/core" "$SRC/ui" "$SRC/config" "$SRC/README.md" "$SRC/CHANGELOG.md" "$STAGE/"
 chmod 0755 "$STAGE/lam"
 if [[ -e "$INSTALL_DIR" ]]; then mv -- "$INSTALL_DIR" "$BACKUP"; HAD_OLD=1; fi
 if ! mv -- "$STAGE" "$INSTALL_DIR"; then
@@ -47,7 +47,13 @@ if ! mv -Tf -- "$LINK_TMP" "$BIN_LINK"; then
   if (( HAD_OLD )); then mv -- "$BACKUP" "$INSTALL_DIR"; fi
   die "Could not activate command symlink; previous version restored."
 fi
-say "Installed version: $APP_VERSION"
+INSTALLED_VERSION="$(tr -d '\r\n' < "$INSTALL_DIR/VERSION")"
+INSTALLED_LAUNCHER_VERSION="$(sed -n 's/^LAM_VERSION="\([^"]*\)"$/\1/p' "$INSTALL_DIR/lam" | head -n 1)"
+if [[ "$INSTALLED_VERSION" != "$APP_VERSION" || "$INSTALLED_LAUNCHER_VERSION" != "$APP_VERSION" ]]; then
+  die "Post-install verification failed (manifest=$INSTALLED_VERSION launcher=$INSTALLED_LAUNCHER_VERSION)."
+fi
+say "Installed version: $INSTALLED_VERSION"
+say "Installed source commit: $SOURCE_REF"
 if (( HAD_OLD )); then say "Previous installation backup: $BACKUP"; fi
 say "Launching LAM..."
 "$BIN_LINK"

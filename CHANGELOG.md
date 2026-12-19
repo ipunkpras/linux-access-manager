@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.2.10 installer hardening
+- Copy VERSION manifest into the installation and verify installed manifest and launcher versions after activation.
+- Print the exact source commit used by Quickstart.
+
 ## v2.2.10 maintenance
 - Centralize application version metadata in VERSION and validate it against the launcher.
 - Make install.sh delegate to the canonical Quickstart to prevent installer/version drift.
