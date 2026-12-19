@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 
 lam_select_group() {
-  local prompt="${1:-Group}" input group gid
-  local -a candidates=()
+  local prompt="${1:-Group}" input group gid query="" display
+  local -a candidates=() names=() visible=()
 
   while IFS=: read -r group _ gid _; do
     [[ -n "$group" ]] || continue
@@ -13,29 +13,49 @@ lam_select_group() {
     lam_warn "No groups found."
     return 1
   fi
-  local display
-  display=$(printf "%-5s %-26s %s\n" "NO." "GROUP" "GID")
-  display+=$'\n-----------------------------------------------'
-  local index=0
-  for group in "${candidates[@]}"; do
-    gid=$(getent group "$group" | cut -d: -f3)
-    display+=$(printf '\n%-5s %-26s %s' "$((index+1))" "$group" "$gid")
-    ((index+=1))
-  done
-  ui_finder "AVAILABLE GROUPS" "$display" 2
 
-  ui_prompt "$prompt (group/number; :q to cancel)" input || return 1
-  [[ -n "$input" ]] || { lam_warn "Group cannot be empty."; return 1; }
-  if lam_group_exists "$input"; then
-    SELECTED_GROUP="$input"
-    return 0
-  fi
-  if [[ "$input" =~ ^[0-9]+$ ]] && (( input >= 1 && input <= ${#candidates[@]} )); then
-    SELECTED_GROUP="${candidates[$((input-1))]}"
-    return 0
-  fi
-  lam_warn "Group not found in the displayed list."
-  return 1
+  while true; do
+    names=()
+    visible=()
+    display=$(printf "%-5s %-26s %s\\n" "NO." "GROUP" "GID")
+    display+=$'\\n-----------------------------------------------'
+    local index=0
+    for group in "${candidates[@]}"; do
+      gid=$(getent group "$group" | cut -d: -f3)
+      if [[ -z "$query" || "${group,,}" == *"${query,,}"* || "$gid" == *"$query"* ]]; then
+        names+=("$group")
+        visible+=("$index")
+        display+=$(printf '\\n%-5s %-26s %s' "${#names[@]}" "$group" "$gid")
+      fi
+      ((index+=1))
+    done
+
+    ui_clear
+    ui_header
+    printf '\\n  %s%s%s\\n' "$UI_BOLD" "AVAILABLE GROUPS" "$UI_RESET"
+    printf '%s\\n' "$display"
+    if (("${#names[@]}" == 0)); then
+      printf '\\n  %s%sNo matching groups. Try another search.%s\\n' "$UI_DIM" "$UI_MUTED" "$UI_RESET"
+    else
+      printf '\\n  %s%s%d group(s) available%s\\n' "$UI_DIM" "$UI_MUTED" "${#names[@]}" "$UI_RESET"
+    fi
+    printf '\\n'
+    read -r -p "Search or select (number/group; :q=cancel): " input || return 1
+    case "$input" in :q|:Q|:back|:BACK|:cancel|:CANCEL) return 1 ;; esac
+    if [[ -z "$input" ]]; then query=""; continue; fi
+
+    for group in "${names[@]}"; do
+      if [[ "${input,,}" == "${group,,}" ]]; then
+        SELECTED_GROUP="$group"
+        return 0
+      fi
+    done
+    if [[ "$input" =~ ^[0-9]+$ ]] && (( input >= 1 && input <= ${#names[@]} )); then
+      SELECTED_GROUP="${names[$((input-1))]}"
+      return 0
+    fi
+    query="$input"
+  done
 }
 lam_list_groups() {
   printf '%-24s %-8s %s\n' GROUP GID MEMBERS
