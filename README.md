@@ -1,4 +1,4 @@
-# Linux Access Manager (LAM) v2.7.1
+# Linux Access Manager (LAM) v2.7.2
 
 Standalone Bash TUI for on-demand Linux user/group/RBAC administration, service access management, audit, and system information.
 

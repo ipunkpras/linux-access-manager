@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.2
+- Allow RBAC initialization and adoption when no services are attached; an empty service registry is a valid state.
+- Bind generated sudoers role grants to numeric GIDs from the validated ownership manifest instead of NSS-resolved group names.
+- Require a valid ownership manifest before generating sudoers and install the adoption manifest before candidate generation.
+- Add regression assertions for empty-registry handling and numeric-GID sudoers output.
+
+
 ## 2.7.0
 - Add a validated, declarative role registry with six default roles and fixed service-action vocabulary.
 - Add root-owned RBAC ownership manifest recording managed group names, GIDs, and role identifiers.
