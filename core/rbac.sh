@@ -230,6 +230,10 @@ lam_rbac_health_check() {
   fi
   printf '%s\n' "RBAC HEALTH CHECK"
   printf '%s\n' '----------------------------------------------'
+  if [[ ! -f "$LAM_RBAC_ROLES_FILE" || -L "$LAM_RBAC_ROLES_FILE" || "$(stat -c '%U:%G:%a' "$LAM_RBAC_ROLES_FILE" 2>/dev/null)" != "root:root:644" ]]; then
+    printf '[FAIL] Role registry ownership/mode is unsafe. Expected root:root 0644.\n'
+    status=1
+  else printf '[ OK ] Role registry is root-owned mode 0644.\n'; fi
   if [[ ! -r "$LAM_RBAC_MANIFEST" ]]; then
     printf '[FAIL] Ownership manifest is missing; initialize RBAC first.\n'
     status=1
@@ -256,6 +260,24 @@ lam_rbac_health_check() {
       printf '[ OK ] Service registry is root-owned mode 0600.\n'
     else printf '[FAIL] Service registry permissions/ownership are unsafe.\n'; status=1; fi
   else printf '[WARN] Service registry has not been created yet.\n'; fi
+  local username managed_group role_count helper
+  while IFS=: read -r username _ _ _ _ _ _; do
+    role_count=0
+    for managed_group in $(lam_managed_groups); do
+      id -nG "$username" 2>/dev/null | tr ' ' '\n' | grep -Fxq "$managed_group" && ((role_count+=1)) || true
+    done
+    if (( role_count > 1 )); then
+      printf '[WARN] User %s belongs to %d LAM role groups; assignment should be reconciled.\n' "$username" "$role_count"
+    fi
+  done < <(getent passwd)
+  for helper in "$LAM_SERVICE_HELPER" "$LAM_SERVICE_ADMIN_HELPER" "$LAM_SERVICE_OPERATOR_HELPER"; do
+    if [[ -f "$helper" && ! -L "$helper" && "$(stat -c '%U:%G:%a' "$helper" 2>/dev/null)" == "root:root:755" ]]; then
+      printf '[ OK ] Root-owned service helper: %s\n' "$helper"
+    else
+      printf '[FAIL] Missing or unsafe service helper: %s\n' "$helper"
+      status=1
+    fi
+  done
   for sudo_group in sudo wheel; do
     members=$(getent group "$sudo_group" | awk -F: '{print $4}')
     [[ -z "$members" ]] || printf '[WARN] External privileged group %s has members: %s\n' "$sudo_group" "$members"
