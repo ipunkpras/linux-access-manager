@@ -22,7 +22,7 @@ ui_dashboard() {
 ui_user_screen() {
   while true; do
     ui_menu "USER MANAGEMENT" \
-      "List users" "Review user details" "Create user" "Edit user" "Delete user" || return
+      "List users" "Review user details" "Create user" "Edit user" "Delete user" || return 0
     case "$UI_RESULT" in
       0) ui_clear; ui_header; lam_list_users; ui_pause ;;
       1) ui_clear; ui_header; lam_review_user; ui_pause ;;
@@ -36,7 +36,7 @@ ui_user_screen() {
 ui_group_screen() {
   while true; do
     ui_menu "GROUP MANAGEMENT" \
-      "List groups" "Create group" "Add existing user to group" "Remove user from group" || return
+      "List groups" "Create group" "Add existing user to group" "Remove user from group" || return 0
     case "$UI_RESULT" in
       0) ui_clear; ui_header; lam_list_groups; ui_pause ;;
       1) ui_clear; ui_header; lam_create_group; ui_pause ;;
@@ -49,7 +49,7 @@ ui_group_screen() {
 ui_access_screen() {
   while true; do
     ui_menu "ACCESS CONTROL" \
-      "Assign role to user" "View role groups and sudoers policy" "Regenerate/validate sudoers policy" || return
+      "Assign role to user" "View role groups and sudoers policy" "Regenerate/validate sudoers policy" || return 0
     case "$UI_RESULT" in
       0) ui_clear; ui_header; lam_role_menu; ui_pause ;;
       1) ui_clear; ui_header; lam_role_status; ui_pause ;;
