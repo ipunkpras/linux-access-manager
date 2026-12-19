@@ -90,7 +90,7 @@ ui_access_screen() {
         printf '%s\n' "RBAC EXISTING-GROUP ADOPTION REVIEW"
         printf '%s\n' "Existing groups with these exact LAM role names will become managed by LAM; missing role groups will be created."
         lam_rbac_initialization_plan || lam_warn "Could not build the adoption plan; check the role registry."
-        lam_warn "Review every existing group membership first. Future LAM role assignments can remove a user's membership from any managed role group."
+        lam_warn "Super Admin group members receive unrestricted sudo when the policy is installed. Future LAM role assignments can remove a user's membership from any managed role group."
         if lam_confirm "Adopt existing role groups and create missing groups?"; then lam_rbac_adopt_existing_groups || lam_warn "RBAC adoption reported an error."; else lam_info "Adoption cancelled."; fi
         ui_pause
         ;;
