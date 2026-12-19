@@ -40,5 +40,7 @@ grep -q 'RBAC Health Check' "$ROOT/ui/screens.sh" || { echo "Dedicated RBAC heal
 grep -q 'RBAC Configuration Repair' "$ROOT/ui/screens.sh" || { echo "Dedicated RBAC repair UX missing"; failed=1; }
 grep -q '/etc/lam/rbac/managed-groups.tsv' "$ROOT/lam-purge.sh" || { echo "Purge does not include RBAC ownership manifest"; failed=1; }
 grep -q '/etc/lam/services.tsv' "$ROOT/lam-purge.sh" || { echo "Purge does not include canonical service registry"; failed=1; }
+awk '/^[a-zA-Z_][a-zA-Z0-9_]*\\(\\) \\{$/ {name=$1; sub(/\\(\\)$/, "", name); if (seen[name]++) duplicate=1} END {if (duplicate) exit 1}' "$ROOT/core/rbac.sh" || { echo "Duplicate RBAC function definitions detected"; failed=1; }
+grep -q 'lam_rbac_metadata_paths_secure()' "$ROOT/core/rbac.sh" || { echo "RBAC metadata path security validation missing"; failed=1; }
 if (( failed )); then exit 1; fi
 echo "All Bash syntax and lifecycle checks passed."
