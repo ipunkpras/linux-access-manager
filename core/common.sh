@@ -24,7 +24,7 @@ lam_require_root() {
 
 lam_require_commands() {
   local cmd
-  for cmd in getent id useradd usermod userdel groupadd groupdel gpasswd passwd awk grep cut date install readlink; do
+  for cmd in getent id useradd usermod userdel groupadd groupdel gpasswd passwd awk grep cut date install readlink stat mktemp chown chmod; do
     lam_have "$cmd" || lam_die "Required system command is missing: $cmd"
   done
 }
