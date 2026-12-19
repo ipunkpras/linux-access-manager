@@ -14,12 +14,12 @@ lam_select_group() {
     return 1
   fi
   local display
-  display=$(printf "%-5s %-26s %s\\n" "NO." "GROUP" "GID")
-  display+=$'\\n-----------------------------------------------'
+  display=$(printf "%-5s %-26s %s\n" "NO." "GROUP" "GID")
+  display+=$'\n-----------------------------------------------'
   local index=0
   for group in "${candidates[@]}"; do
     gid=$(getent group "$group" | cut -d: -f3)
-    display+=$(printf '\\n%-5s %-26s %s' "$((index+1))" "$group" "$gid")
+    display+=$(printf '\n%-5s %-26s %s' "$((index+1))" "$group" "$gid")
     ((index+=1))
   done
   ui_finder "AVAILABLE GROUPS" "$display" 2
