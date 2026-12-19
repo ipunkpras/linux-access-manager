@@ -133,7 +133,7 @@ lam_rbac_build_sudoers_candidate() {
       [[ "$role" == super-admin || "$actions" == none || "$actions" == ALL ]] && continue
       commands=()
       if [[ -n "$registry_rows" ]]; then
-      while IFS="$tab" read -r scope owner unit extra; do
+        while IFS="$tab" read -r scope owner unit extra; do
         [[ -n "$scope" && -n "$owner" && -n "$unit" && -z "$extra" ]] || {
           lam_error "Malformed service registry row; refusing to generate sudoers."
           rm -f -- "$tmp"; return 1
@@ -160,7 +160,7 @@ lam_rbac_build_sudoers_candidate() {
           esac
           commands+=("$helper $action $scope $owner $unit")
         done
-      done <<< "$registry_rows"
+        done <<< "$registry_rows"
       fi
       if (("${#commands[@]}" > 0)); then
         alias="LAM_ROLE_${role^^}"
