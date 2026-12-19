@@ -32,7 +32,7 @@ ui_menu() {
   done
   printf '\n'
   ui_rule
-  printf '  %s↑/↓ Navigate   Enter Select   q/Esc Back%s\n' "$UI_MUTED" "$UI_RESET"
+  printf '  %s%s↑/↓ Navigate   Enter Select   q/Esc Back%s\n' "$UI_DIM" "$UI_MUTED" "$UI_RESET"
   printf '\033[?25l'
 
   while true; do
@@ -80,7 +80,7 @@ ui_menu() {
 ui_prompt() {
   local prompt="$1" destination="$2" value
   printf '%s◇%s %s\n' "$UI_VIOLET" "$UI_RESET" "$prompt"
-  printf '%s\n' "  (type :q to go back / cancel)"
+  printf '%s%s\n' "$UI_DIM$UI_MUTED" "  (type :q to go back / cancel)" "$UI_RESET"
   read -r -p "│ " value || { UI_CANCELLED=1; return 1; }
   case "$value" in
     :q|:Q|:back|:BACK|:cancel|:CANCEL) UI_CANCELLED=1; return 1 ;;
@@ -110,7 +110,7 @@ ui_confirm() {
 
 ui_pause() {
   printf '\n'
-  read -r -p "Press Enter to continue..." _ || true
+  read -r -p "${UI_DIM}${UI_MUTED}Press Enter to continue...${UI_RESET}" _ || true
 }
 
 # Reusable, case-insensitive finder for long read-only output screens.
@@ -137,5 +137,5 @@ ui_finder_render() {
   local data="$1" header_lines="$2" query="$3" count
   count=$(ui_finder_filter "$data" "$header_lines" "$query" | awk -v h="$header_lines" 'NR>h{n++} END{print n+0}')
   ui_finder_filter "$data" "$header_lines" "$query"
-  printf '\n  %sMatching rows: %s%s\n' "$UI_MUTED" "$count" "$UI_RESET"
+  printf '\n  %s%sMatching rows: %s%s\n' "$UI_DIM" "$UI_MUTED" "$count" "$UI_RESET"
 }
