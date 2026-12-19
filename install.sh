@@ -18,6 +18,8 @@ command -v curl >/dev/null 2>&1 || die "curl is required."
 command -v unzip >/dev/null 2>&1 || die "unzip is required."
 command -v bash >/dev/null 2>&1 || die "bash is required."
 
+[[ ! -L "$INSTALL_DIR" ]] || die "Install path is a symlink; inspect it and remove it before upgrading."
+
 TMP="$(mktemp -d)"
 STAGE="${INSTALL_DIR}.staging.$$"
 BACKUP="${INSTALL_DIR}.backup.$(date +%Y%m%d%H%M%S)"

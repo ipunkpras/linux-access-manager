@@ -20,7 +20,7 @@ lam_error()   { printf '%s✖%s %s\n' "$UI_RED" "$UI_RESET" "$*" >&2; }
 lam_die() { lam_error "$*"; exit 1; }
 
 lam_require_root() {
-  [[ ${EUID:-$(id -u)} -eq 0 ]] || lam_die "Run with sudo/root: sudo ./lam"
+  [[ \${EUID:-$(id -u)} -eq 0 ]] || lam_die "Run with sudo/root: sudo ./lam"
 }
 
 lam_require_commands() {
@@ -48,23 +48,23 @@ lam_ensure_role_groups() {
 }
 
 lam_json_escape() {
-  local value="${1-}" out='' char code hex i
+  local value="\${1-}" out='' char code hex i
   local LC_ALL=C
-  for ((i=0; i<${#value}; i++)); do
-    char="${value:i:1}"
+  for ((i=0; i<\${#value}; i++)); do
+    char="\${value:i:1}"
     case "$char" in
-      '"') out+='\\"' ;;
-      '\\') out+='\\\\' ;;
-      $'\b') out+='\\b' ;;
-      $'\f') out+='\\f' ;;
-      $'\n') out+='\\n' ;;
-      $'\r') out+='\\r' ;;
-      $'\t') out+='\\t' ;;
+      '"') out+="\\\"" ;;
+      \\) out+="\\\\" ;;
+      $'\b') out+="\\b" ;;
+      $'\f') out+="\\f" ;;
+      $'\n') out+="\\n" ;;
+      $'\r') out+="\\r" ;;
+      $'\t') out+="\\t" ;;
       *)
         printf -v code '%d' "'$char"
         if (( code < 32 )); then
           printf -v hex '%02X' "$code"
-          out+="\\u00$hex"
+          out+="\\u00\${hex}"
         else
           out+="$char"
         fi
@@ -77,5 +77,5 @@ lam_json_escape() {
 lam_uid_min() {
   local value
   value=$(awk '$1=="UID_MIN"{print $2; exit}' /etc/login.defs 2>/dev/null || true)
-  printf '%s' "${value:-1000}"
+  printf '%s' "\${value:-1000}"
 }
