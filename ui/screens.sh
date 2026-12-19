@@ -79,9 +79,9 @@ ui_access_screen() {
         ui_clear; ui_header
         printf '%s\n' "RBAC INITIALIZATION REVIEW"
         printf '%s\n' "----------------------------------------------"
-        lam_rbac_initialization_plan
+        lam_rbac_initialization_plan || lam_warn "Could not build the initialization plan; check the role registry."
         printf '\nThis action creates only missing, unowned role groups and records their ownership. It does not migrate legacy groups or assign users.\n'
-        if lam_confirm "Initialize managed RBAC?"; then lam_rbac_initialize; else lam_info "Initialization cancelled."; fi
+        if lam_confirm "Initialize managed RBAC?"; then lam_rbac_initialize || lam_warn "RBAC initialization reported an error."; else lam_info "Initialization cancelled."; fi
         ui_pause
         ;;
       6) data=$(lam_rbac_health_check || true); printf '%s\n' "$data"; ui_pause ;;
