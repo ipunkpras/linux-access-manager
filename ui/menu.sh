@@ -92,7 +92,7 @@ ui_prompt() {
 ui_password_prompt() {
   local prompt="$1" destination="$2" value
   printf '%s◇%s %s\n' "$UI_VIOLET" "$UI_RESET" "$prompt"
-  printf '%s\n' "  (type :q to go back / cancel)"
+  printf '%s%s\n' "$UI_DIM$UI_MUTED" "  (type :q to go back / cancel)" "$UI_RESET"
   read -r -s -p "│ " value || { UI_CANCELLED=1; return 1; }
   printf '\n'
   case "$value" in
