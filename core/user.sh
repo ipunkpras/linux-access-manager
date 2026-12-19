@@ -61,11 +61,13 @@ lam_list_users() {
 lam_review_user() {
   local username record uid gid gecos home shell groups password_line password_state
   local chage_output sudo_output findings=0 group
+  local -a group_array=()
   lam_select_user "Username to review" || { lam_info "Review cancelled."; return 0; }
   username="$SELECTED_USER"
   record=$(getent passwd "$username") || { lam_warn "User record is no longer available."; return 0; }
   IFS=: read -r _ _ uid gid gecos home shell <<< "$record"
   groups=$(id -nG "$username" 2>/dev/null || true)
+  read -r -a group_array <<< "$groups"
   password_line=$(passwd -S "$username" 2>/dev/null || true)
   password_state=$(awk '{print $2}' <<< "$password_line")
   chage_output=$(chage -l "$username" 2>/dev/null || true)
@@ -97,7 +99,7 @@ lam_review_user() {
 
   printf '\n%s\n' "GROUP MEMBERSHIP"
   printf '  [PRIMARY] %s\n' "$(getent group "$gid" | cut -d: -f1)"
-  for group in $groups; do
+  for group in "${group_array[@]}"; do
     [[ "$group" == "$(getent group "$gid" | cut -d: -f1)" ]] && continue
     printf '  [MEMBER]  %s\n' "$group"
   done
