@@ -44,11 +44,11 @@ awk '/^[a-zA-Z_][a-zA-Z0-9_]*\\(\\) \\{$/ {name=$1; sub(/\\(\\)$/, "", name); if
 grep -q 'lam_rbac_metadata_paths_secure()' "$ROOT/core/rbac.sh" || { echo "RBAC metadata path security validation missing"; failed=1; }
 grep -q 'lam_rbac_adopt_existing_groups()' "$ROOT/core/rbac.sh" || { echo "Explicit existing-group adoption function missing"; failed=1; }
 grep -q 'Adopt existing role groups (upgrade)' "$ROOT/ui/screens.sh" || { echo "Upgrade adoption UX missing"; failed=1; }
-if (( failed )); then exit 1; fi
-echo "All Bash syntax and lifecycle checks passed."
-
 # Runtime regression: missing role groups must be treated as zero members under pipefail.
 bash -c 'set -Eeuo pipefail; source "$1/core/system.sh"; [[ "$(lam_count_group_members __lam_missing_group_for_test__)" == 0 ]]' _ "$ROOT" || { echo "Missing-group dashboard counter regression" >&2; failed=1; }
 grep -q -- '--readonly' "$ROOT/lam" || { echo "Read-only CLI mode missing" >&2; failed=1; }
 grep -q 'ACCESS CONTROL · READ-ONLY' "$ROOT/ui/screens.sh" || { echo "Read-only access menu missing" >&2; failed=1; }
 grep -q 'Mutations disabled' "$ROOT/ui/theme.sh" || { echo "Read-only UI indicator missing" >&2; failed=1; }
+
+if (( failed )); then exit 1; fi
+echo "All Bash syntax and lifecycle checks passed."
