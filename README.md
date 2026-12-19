@@ -1,4 +1,4 @@
-# Linux Access Manager (LAM) v2.6.0
+# Linux Access Manager (LAM) v2.7.0
 
 Standalone Bash TUI for on-demand Linux user/group/RBAC administration, service access management, audit, and system information.
 
@@ -32,6 +32,7 @@ Purge does NOT delete Linux users, groups, passwords, SSH keys, home directories
 - `/usr/local/sbin/lam-purge`
 - `/var/lib/lam/installed-files.sha256`
 - `/etc/lam/services.tsv`
+- `/etc/lam/rbac/managed-groups.tsv` (root-owned role ownership manifest)
 - `/etc/sudoers.d/90-lam-managed`
 - `/var/log/lam/audit.jsonl`
 
@@ -47,7 +48,9 @@ LAM-managed roles are not a complete OS security boundary. Review other sudoers 
 
 Test in a disposable VM or snapshot before production use. Cross-distribution integration testing is not yet complete.
 
-Startup is inspection-only: launching LAM does not create/migrate managed groups or regenerate sudoers. RBAC initialization and policy changes occur only after an explicit administrative action.
+Startup is inspection-only: launching LAM does not create/migrate managed groups or regenerate sudoers. RBAC Initialization creates only missing, unowned role groups and records their GIDs; pre-existing groups are never silently adopted. Health Check reports drift and common external privileged groups. Repair recreates only groups recorded in the ownership manifest and refuses untracked groups or unexpected GID changes. Legacy group migration is intentionally manual.
+
+Role definitions are loaded from `config/rbac/roles.tsv`. The generated sudoers policy uses exact service-wrapper invocations for attached service/action pairs rather than wildcard helper arguments or direct unrestricted `systemctl` rules. Custom role definitions are privileged configuration changes and must be reviewed before deployment.
 
 
 ### Interactive list finder (2.5.4)
