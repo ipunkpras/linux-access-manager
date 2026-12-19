@@ -194,8 +194,18 @@ lam_role_menu() {
     3) role=readonly ;;
     *) return 1 ;;
   esac
-  printf '\nSelected role: %s\n' "$role"
-  lam_warn "LAM only removes memberships in its own role groups. It does not revoke custom sudoers rules, wheel/sudo membership, capabilities, container-daemon access, or external privilege paths."
-  lam_confirm "Apply '$role' to '$username'?" || { lam_info "Cancelled."; return; }
+  local current_roles="" managed_group
+  for managed_group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_READONLY_GROUP"; do
+    if id -nG "$username" 2>/dev/null | tr ' ' '\n' | grep -Fxq "$managed_group"; then current_roles+="$managed_group "; fi
+  done
+  printf "\n%s\n" "ROLE ASSIGNMENT REVIEW"
+  printf "%s\n" "----------------------------------------------"
+  printf "  Username        : %s\n" "$username"
+  printf "  Current LAM role: %s\n" "${current_roles:-None}"
+  printf "  New role        : %s\n" "$role"
+  printf "\n%s\n" "Expected changes:"
+  printf "  - Remove existing LAM-managed role memberships\n  - Add selected role membership\n  - Validate/update managed sudoers policy\n"
+  lam_warn "External sudoers rules, sudo/wheel groups, capabilities and container-daemon privileges are not changed."
+  lam_confirm "Apply role '$role' to '$username'?" || { lam_info "Role assignment cancelled."; return 0; }
   lam_assign_role "$username" "$role"
 }
