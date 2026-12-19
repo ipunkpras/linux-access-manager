@@ -75,7 +75,7 @@ lam_main() {
   lam_require_root
   lam_require_commands
   lam_detect_system
-  # Inspection-only startup: no role migration, group creation, or sudoers rewrite.
+  # inspection-only startup: no role migration, group creation, or sudoers rewrite.
 
   while true; do
     ui_clear
