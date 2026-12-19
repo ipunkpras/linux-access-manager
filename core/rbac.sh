@@ -20,7 +20,8 @@ lam_remove_managed_roles() {
 }
 
 lam_generate_sudoers() {
-  local tmp systemctl
+  local tmp systemctl unit command alias_admin alias_operator
+  local -a managed_units=(snmpd.service snmptrapd.service aakore.service acronis_mms.service) admin_commands=() operator_commands=()
   lam_have visudo || { lam_warn "visudo is unavailable; cannot safely install sudo policy."; return 1; }
   install -d -o root -g root -m 0755 "$(dirname "$LAM_SUDOERS")" || return 1
   tmp=$(mktemp "${LAM_SUDOERS}.tmp.XXXXXX") || return 1
@@ -30,9 +31,17 @@ lam_generate_sudoers() {
     printf '# Managed by Linux Access Manager. Do not edit manually.\n'
     printf '%%%s ALL=(ALL:ALL) ALL\n' "$LAM_ADMIN_GROUP"
     if [[ -n "$systemctl" ]]; then
-      printf '\nCmnd_Alias LAM_ADMIN_CMDS = %s status nginx, %s restart nginx, %s reload nginx\n' "$systemctl" "$systemctl" "$systemctl"
+      for unit in "${managed_units[@]}"; do
+        for command in start stop restart reload; do
+          admin_commands+=("$systemctl $command $unit")
+        done
+        operator_commands+=("$systemctl status $unit" "$systemctl restart $unit")
+      done
+      alias_admin=$(IFS=', '; printf '%s' "${admin_commands[*]}")
+      alias_operator=$(IFS=', '; printf '%s' "${operator_commands[*]}")
+      printf '\nCmnd_Alias LAM_ADMIN_CMDS = %s\n' "$alias_admin"
       printf '%%%s ALL=(root) LAM_ADMIN_CMDS\n' "$LAM_RESTRICTED_GROUP"
-      printf '\nCmnd_Alias LAM_OPERATOR_CMDS = %s status nginx, %s restart nginx\n' "$systemctl" "$systemctl"
+      printf '\nCmnd_Alias LAM_OPERATOR_CMDS = %s\n' "$alias_operator"
       printf '%%%s ALL=(root) LAM_OPERATOR_CMDS\n' "$LAM_OPERATOR_GROUP"
     fi
     printf '\n# Read Only role receives no sudo grant from LAM.\n'
@@ -67,7 +76,7 @@ lam_assign_role() {
 
   lam_ensure_role_groups
   # Capture current managed memberships so a failed update can be rolled back.
-  for old_group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_DEVELOPER_GROUP" "$LAM_READONLY_GROUP"; do
+  for old_group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_READONLY_GROUP"; do
     if id -nG "$username" 2>/dev/null | tr ' ' '\n' | grep -Fxq "$old_group"; then
       old_roles+=("$old_group")
     fi
@@ -95,7 +104,7 @@ lam_assign_role() {
 lam_role_status() {
   local group
   printf '%s\n' "LAM managed role groups:"
-  for group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_DEVELOPER_GROUP" "$LAM_READONLY_GROUP"; do getent group "$group" || true; done
+  for group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_READONLY_GROUP"; do getent group "$group" || true; done
   printf '\n%s\n' "Managed sudoers file:"
   if [[ -r "$LAM_SUDOERS" ]]; then cat "$LAM_SUDOERS"; else printf 'Not installed.\n'; fi
 }

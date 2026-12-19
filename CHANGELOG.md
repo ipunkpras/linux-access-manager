@@ -1,12 +1,18 @@
 # Changelog
 
+## v2.2.13
+- Replace the Nginx service allowlist with SNMP and Acronis systemd units.
+- Administrator can start, stop, restart, and reload the four allowlisted units.
+- Operator can check status and restart the four allowlisted units.
+- Remove stale references to the retired Developer role from RBAC membership/status handling.
+
 ## v2.2.12
 - Remove Developer from LAM-managed RBAC roles and assignment menu.
 - Keep legacy developer groups and memberships untouched; report them for manual review rather than deleting or migrating them.
 
 ## v2.2.11
 - Rename managed RBAC groups to the `lam-dtc-*` namespace.
-- Ensure all five managed role groups during startup and generate/validate the LAM sudoers policy.
+- Ensure all four managed role groups during startup and generate/validate the LAM sudoers policy.
 - Migrate memberships from legacy role groups; remove empty legacy groups and retain legacy groups used as primary groups.
 
 ## v2.2.10 installer hardening

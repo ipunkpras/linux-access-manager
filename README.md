@@ -1,4 +1,4 @@
-# Linux Access Manager (LAM) v2.2.12
+# Linux Access Manager (LAM) v2.2.13
 
 Standalone Bash TUI for managing local Linux users, groups, LAM-managed role membership, sudoers policy, audit logs, and system information.
 
@@ -15,7 +15,7 @@ The quickstart is self-contained: it downloads a source archive pinned to a revi
 ## Features
 - List, inspect, create, edit and delete local users.
 - Create groups and manage memberships with numbered group selection.
-- Manage five LAM role groups and a dedicated sudoers drop-in.
+- Manage four LAM role groups and a dedicated sudoers drop-in.
 - Review audit logs and system information.
 - Native Bash + ANSI TUI; no external TUI framework.
 - Incremental menu navigation with arrow keys or j/k, Enter to select, and Esc/q to return.
@@ -57,15 +57,15 @@ LAM runs on demand as a CLI/TUI. It is not a systemd service.
 | Role | LAM-managed privilege |
 |---|---|
 | Super Admin | Unrestricted sudo |
-| Administrator | Explicit nginx systemctl commands |
-| Operator | Explicit nginx status/restart commands |
-| Developer | No sudo grant from LAM |
+| Administrator | Start/stop/restart/reload SNMP and Acronis services |
+| Operator | Status/restart SNMP and Acronis services |
+
 | Read Only | No sudo grant from LAM |
 
 ## Security scope
 LAM-managed roles are not a complete OS security boundary. Review all other sudoers files, sudo/wheel memberships, SSH keys, Linux capabilities, Docker/container runtime access, service credentials, cron/systemd permissions, and external identity grants independently. Read Only does not make filesystems globally read-only. Developer does not automatically grant application-directory access.
 
-Role changes affect only LAM's five managed groups. Review generated command paths and service names for the target host. New group memberships apply after a new login session.
+Role changes affect only LAM's four managed groups. Managed services: `snmpd.service`, `snmptrapd.service`, `aakore.service`, and `acronis_mms.service`. Confirm unit names and generated command paths on the target host. New group memberships apply after a new login session.
 
 ## Validation
 Run:

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Linux Access Manager v2.2.12 - Native Bash TUI
+# Linux Access Manager v2.2.13 - Native Bash TUI
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-LAM_VERSION="2.2.12"
+LAM_VERSION="2.2.13"
 LAM_ENTRY="$(readlink -f -- "${BASH_SOURCE[0]}")"
 LAM_ROOT="$(cd -- "$(dirname -- "$LAM_ENTRY")" && pwd -P)"
 export LAM_ROOT LAM_VERSION
