@@ -41,7 +41,7 @@ SOURCE_VERSION="$(sed -n 's/^LAM_VERSION="\([^"]*\)"$/\1/p' "$SRC/lam" | head -n
 [[ -n "$APP_VERSION" && "$SOURCE_VERSION" == "$APP_VERSION" ]] || die "Version mismatch: VERSION='$APP_VERSION', launcher='${SOURCE_VERSION:-unknown}'."
 for required in helpers/lam-service helpers/lam-service-admin helpers/lam-service-operator core/common.sh core/system.sh core/audit.sh core/user.sh core/group.sh core/rbac.sh ui/theme.sh ui/menu.sh ui/screens.sh config/roles.md config/rbac/roles.tsv README.md CHANGELOG.md lam-purge.sh; do [[ -f "$SRC/$required" ]] || die "Required source file missing: $required"; done
 say "Validating Bash syntax..."
-while IFS= read -r -d '' file; do bash -n "$file" || die "Syntax validation failed: $file"; done < <(find "$SRC" -type f \( -name '*.sh' -o -name lam \) -print0)
+while IFS= read -r -d '' file; do bash -n "$file" || die "Syntax validation failed: $file"; done < <(find "$SRC" -type f \( -name '*.sh' -o -name lam -o -path "$SRC/helpers/lam-service*" \) -print0)
 say "Staging installation..."
 install -d -o root -g root -m 0755 "$STAGE"
 cp -a "$SRC/VERSION" "$SRC/lam" "$SRC/core" "$SRC/ui" "$SRC/config" "$SRC/helpers" "$SRC/README.md" "$SRC/CHANGELOG.md" "$STAGE/"
