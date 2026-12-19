@@ -8,7 +8,17 @@ LAM_RBAC_MANIFEST="/etc/lam/rbac/managed-groups.tsv"
 
 lam_rbac_roles() {
   [[ -r "$LAM_RBAC_ROLES_FILE" ]] || { lam_error "Role registry is missing: $LAM_RBAC_ROLES_FILE"; return 1; }
-  awk -F '\t' 'NF >= 4 && $1 !~ /^#/ && $1 != "" {print $1 "\t" $2 "\t" $3 "\t" $4}' "$LAM_RBAC_ROLES_FILE"
+  awk -F '\t' '
+    NF >= 4 && $1 !~ /^#/ && $1 != "" {
+      count++
+      if ($1 !~ /^[a-z][a-z0-9-]*$/ || $2 !~ /^[a-z_][a-z0-9_-]*[$]?$/ || $3 == "" ||
+          $4 !~ /^(ALL|none|status|start|stop|restart|reload)(,(status|start|stop|restart|reload))*$/ ||
+          seen_role[$1]++ || seen_group[$2]++) bad=1
+      if (($1 == "super-admin") != ($4 == "ALL")) bad=1
+      print $1 "\t" $2 "\t" $3 "\t" $4
+    }
+    END { if (bad || count == 0) exit 1 }
+  ' "$LAM_RBAC_ROLES_FILE"
 }
 
 lam_role_group() {
@@ -63,7 +73,8 @@ lam_rbac_manifest_record() {
 
 lam_rbac_validate_manifest() {
   local role group description actions record gid recorded_gid recorded_role
-  [[ -r "$LAM_RBAC_MANIFEST" ]] || { lam_error "RBAC is not initialized (managed-group manifest missing)."; return 1; }
+  [[ ! -L /etc/lam && ! -L /etc/lam/rbac && ! -L "$LAM_RBAC_MANIFEST" ]] || { lam_error "RBAC metadata path must not be a symlink."; return 1; }
+  [[ -r "$LAM_RBAC_MANIFEST" && "$(stat -c '%U:%G:%a' "$LAM_RBAC_MANIFEST" 2>/dev/null)" == "root:root:600" ]] || { lam_error "RBAC is not initialized or its ownership manifest permissions are unsafe."; return 1; }
   while IFS=$'\t' read -r role group description actions; do
     record=$(lam_rbac_manifest_record "$group") || { lam_error "Untracked role group exists in registry: $group"; return 1; }
     IFS=$'\t' read -r recorded_gid recorded_role <<< "$record"
@@ -165,6 +176,7 @@ lam_rbac_initialize() {
   local role group description actions gid record old_gid old_role tmp
   local -a created=()
   local manifest_tmp
+  [[ ! -L /etc/lam && ! -L /etc/lam/rbac && ! -L "$LAM_RBAC_MANIFEST" ]] || { lam_error "RBAC metadata path must not be a symlink."; return 1; }
   install -d -o root -g root -m 0700 /etc/lam /etc/lam/rbac || return 1
   if [[ -e "$LAM_RBAC_MANIFEST" ]]; then
     lam_rbac_validate_manifest || return 1
@@ -259,6 +271,10 @@ lam_rbac_repair() {
       lam_audit "RBAC_GROUP_REPAIR" "$group" "SUCCESS" "recreated missing managed group"
     fi
     gid=$(getent group "$group" | cut -d: -f3)
+    if [[ "$gid" != "$old_gid" && -n "$old_gid" ]] && [[ "$old_gid" != "$(getent group "$group" | cut -d: -f3)" ]]; then
+      lam_error "Group '$group' exists with a GID that differs from its ownership manifest; refusing to adopt it."
+      rm -f "$tmp"; return 1
+    fi
     printf '%s\t%s\t%s\n' "$group" "$gid" "$role" >> "$tmp"
   done < <(lam_rbac_roles)
   chown root:root "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$LAM_RBAC_MANIFEST" || { rm -f "$tmp"; return 1; }
