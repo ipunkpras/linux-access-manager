@@ -9,6 +9,7 @@ done < <(find "$ROOT" -type f \( -name '*.sh' -o -name lam \) -print0)
 grep -q 'SOURCE_REF=' "$ROOT/lam-quickstart.sh" || { echo "Quickstart source pin missing"; failed=1; }
 grep -q -- '--purge' "$ROOT/lam-quickstart.sh" || { echo "Purge entry point missing"; failed=1; }
 grep -q 'ui_finder()' "$ROOT/ui/menu.sh" || { echo "Reusable finder missing"; failed=1; }
+grep -q 'Matching rows: %s' "$ROOT/ui/menu.sh" && grep -q 'UI_DIM.*UI_MUTED' "$ROOT/ui/menu.sh" || { echo "Finder informational styling missing"; failed=1; }
 grep -q 'REGULAR USERS' "$ROOT/ui/screens.sh" || { echo "Account finder integration missing"; failed=1; }
 grep -q 'AVAILABLE USERS' "$ROOT/core/user.sh" || { echo "User selector finder integration missing"; failed=1; }
 grep -q 'AVAILABLE GROUPS' "$ROOT/core/group.sh" || { echo "Group selector finder integration missing"; failed=1; }
