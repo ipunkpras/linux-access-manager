@@ -19,43 +19,52 @@ lam_remove_managed_roles() {
   done
 }
 
-LAM_USER_SERVICE_HELPER="/usr/local/libexec/lam-user-service"
-LAM_USER_SERVICE_ADMIN_HELPER="/usr/local/libexec/lam-user-service-admin"
-LAM_USER_SERVICE_OPERATOR_HELPER="/usr/local/libexec/lam-user-service-operator"
-lam_user_service_discover() {
-  [[ -x "$LAM_USER_SERVICE_HELPER" ]] || { lam_warn "User-service helper is not installed."; return 1; }
-  "$LAM_USER_SERVICE_HELPER" discover
+LAM_SERVICE_HELPER="/usr/local/libexec/lam-service"
+LAM_SERVICE_ADMIN_HELPER="/usr/local/libexec/lam-service-admin"
+LAM_SERVICE_OPERATOR_HELPER="/usr/local/libexec/lam-service-operator"
+lam_service_discover() {
+  [[ -x "$LAM_SERVICE_HELPER" ]] || { lam_warn "Service helper is not installed."; return 1; }
+  printf '%s\n' "[SYSTEM SERVICES]"
+  "$LAM_SERVICE_HELPER" discover-system
+  printf '%s\n' "[USER SERVICES]"
+  "$LAM_SERVICE_HELPER" discover-user
 }
-lam_user_service_attach() {
-  local username unit output found
-  output=$(lam_user_service_discover) || return 1
-  [[ -n "$output" ]] || { lam_warn "No running user services found for active user managers."; return 1; }
-  printf '%s\n' "Running user services (USER / UNIT / ACTIVE / SUB / DESCRIPTION):"
-  printf '%s\n' "$output" | awk -F '\t' '{printf "  %-16s %-36s %-10s %-12s %s\n",$1,$2,$3,$4,$5}'
-  ui_prompt "Owner username to attach" username || return 0
-  ui_prompt "Exact service unit name to attach" unit || return 0
-  found=$(awk -F '\t' -v u="$username" -v n="$unit" '$1==u && $2==n {print "yes";exit}' <<< "$output")
-  [[ "$found" == yes ]] || { lam_warn "User/unit pair is not in current discovery."; return 1; }
-  lam_confirm "Attach $unit owned by $username?" || return 0
-  "$LAM_USER_SERVICE_HELPER" attach "$username" "$unit" || return 1
-  lam_generate_sudoers || { "$LAM_USER_SERVICE_HELPER" detach "$username" "$unit" || true; return 1; }
-  lam_audit "USER_SERVICE_ATTACH" "$username/$unit" "SUCCESS"
-  lam_success "Attached $unit for $username."
+lam_service_attach() {
+  local output scope owner unit found
+  output=$("$LAM_SERVICE_HELPER" discover-system) || return 1
+  output+=$'\n'
+  output+=$("$LAM_SERVICE_HELPER" discover-user) || true
+  [[ -n "${output//$'\n'/}" ]] || { lam_warn "No running system or user services found."; return 1; }
+  printf '%s\n' "SCOPE / OWNER / UNIT / ACTIVE / SUB / DESCRIPTION"
+  printf '%s\n' "$output" | awk -F '\t' 'NF>=6 {printf "%-8s %-16s %-38s %-10s %-10s %s\n",$1,$2,$3,$4,$5,$6}'
+  ui_prompt "Scope (system/user)" scope || return 0
+  [[ "$scope" == system || "$scope" == user ]] || { lam_warn "Invalid scope."; return 1; }
+  if [[ "$scope" == system ]]; then owner=SYSTEM; else ui_prompt "Owner username" owner || return 0; fi
+  ui_prompt "Exact service unit" unit || return 0
+  found=$(awk -F '\t' -v s="$scope" -v o="$owner" -v n="$unit" '$1==s && $2==o && $3==n {print "yes";exit}' <<< "$output")
+  [[ "$found" == yes ]] || { lam_warn "Service was not found in current discovery."; return 1; }
+  lam_confirm "Attach $scope service $unit (owner $owner)?" || return 0
+  "$LAM_SERVICE_HELPER" attach "$scope" "$owner" "$unit" || return 1
+  lam_generate_sudoers || { "$LAM_SERVICE_HELPER" detach "$scope" "$owner" "$unit" || true; return 1; }
+  lam_audit "SERVICE_ATTACH" "$scope/$owner/$unit" "SUCCESS"
+  lam_success "Attached $unit."
 }
-lam_user_service_list() {
-  printf '%s\n' "Attached user services (USER / UNIT):"
-  [[ -x "$LAM_USER_SERVICE_HELPER" ]] && "$LAM_USER_SERVICE_HELPER" list | awk -F '\t' '{printf "  %-16s %s\n",$1,$2}' || lam_warn "Helper not installed."
+lam_service_list() {
+  printf '%s\n' "Attached services (SCOPE / OWNER / UNIT):"
+  "$LAM_SERVICE_HELPER" list | awk -F '\t' '{printf "%-8s %-16s %s\n",$1,$2,$3}'
 }
-lam_user_service_detach() {
-  local username unit
-  lam_user_service_list
-  ui_prompt "Owner username to detach" username || return 0
-  ui_prompt "Exact service unit name to detach" unit || return 0
-  lam_confirm "Detach $unit owned by $username?" || return 0
-  "$LAM_USER_SERVICE_HELPER" detach "$username" "$unit" || return 1
+lam_service_detach() {
+  local scope owner unit
+  lam_service_list
+  ui_prompt "Scope (system/user)" scope || return 0
+  [[ "$scope" == system || "$scope" == user ]] || return 1
+  if [[ "$scope" == system ]]; then owner=SYSTEM; else ui_prompt "Owner username" owner || return 0; fi
+  ui_prompt "Exact service unit" unit || return 0
+  lam_confirm "Detach $scope service $unit?" || return 0
+  "$LAM_SERVICE_HELPER" detach "$scope" "$owner" "$unit" || return 1
   lam_generate_sudoers || return 1
-  lam_audit "USER_SERVICE_DETACH" "$username/$unit" "SUCCESS"
-  lam_success "Detached $unit for $username."
+  lam_audit "SERVICE_DETACH" "$scope/$owner/$unit" "SUCCESS"
+  lam_success "Detached $unit."
 }
 
 lam_generate_sudoers() {
@@ -76,8 +85,8 @@ lam_generate_sudoers() {
         done
         operator_commands+=("$systemctl status $unit" "$systemctl restart $unit")
       done
-      [[ -x "$LAM_USER_SERVICE_ADMIN_HELPER" ]] && admin_commands+=("$LAM_USER_SERVICE_ADMIN_HELPER *")
-      [[ -x "$LAM_USER_SERVICE_OPERATOR_HELPER" ]] && operator_commands+=("$LAM_USER_SERVICE_OPERATOR_HELPER *")
+      [[ -x "$LAM_SERVICE_ADMIN_HELPER" ]] && admin_commands+=("$LAM_USER_SERVICE_ADMIN_HELPER *")
+      [[ -x "$LAM_SERVICE_OPERATOR_HELPER" ]] && operator_commands+=("$LAM_USER_SERVICE_OPERATOR_HELPER *")
       alias_admin=$(IFS=', '; printf '%s' "${admin_commands[*]}")
       alias_operator=$(IFS=', '; printf '%s' "${operator_commands[*]}")
       printf '\nCmnd_Alias LAM_ADMIN_CMDS = %s\n' "$alias_admin"
