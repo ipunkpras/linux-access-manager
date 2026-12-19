@@ -7,7 +7,8 @@ LAM_RBAC_ROLES_FILE="${LAM_ROOT:-/opt/linux-access-manager}/config/rbac/roles.ts
 LAM_RBAC_MANIFEST="/etc/lam/rbac/managed-groups.tsv"
 
 lam_rbac_roles() {
-  [[ -r "$LAM_RBAC_ROLES_FILE" ]] || { lam_error "Role registry is missing: $LAM_RBAC_ROLES_FILE"; return 1; }
+  [[ -f "$LAM_RBAC_ROLES_FILE" && ! -L "$LAM_RBAC_ROLES_FILE" && -r "$LAM_RBAC_ROLES_FILE" ]] || { lam_error "Role registry is missing or is not a regular file: $LAM_RBAC_ROLES_FILE"; return 1; }
+  [[ "$(stat -c '%U:%G:%a' "$LAM_RBAC_ROLES_FILE" 2>/dev/null)" == "root:root:644" ]] || { lam_error "Role registry must be root-owned mode 0644."; return 1; }
   awk -F '\t' '
     NF >= 4 && $1 !~ /^#/ && $1 != "" {
       count++
@@ -89,6 +90,7 @@ lam_rbac_validate_manifest() {
 
 lam_rbac_build_sudoers_candidate() {
   local tmp role group description actions scope owner unit action helper alias super_group
+  lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; refusing to generate sudoers."; return 1; }
   local -a commands=()
   lam_have visudo || { lam_warn "visudo is unavailable; cannot safely install sudo policy."; return 1; }
   [[ -x "$LAM_SERVICE_ADMIN_HELPER" && -x "$LAM_SERVICE_OPERATOR_HELPER" ]] || {
@@ -177,6 +179,7 @@ lam_rbac_initialize() {
   local role group description actions gid record old_gid old_role tmp
   local -a created=()
   local manifest_tmp
+  lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; initialization stopped."; return 1; }
   [[ ! -L /etc/lam && ! -L /etc/lam/rbac && ! -L "$LAM_RBAC_MANIFEST" ]] || { lam_error "RBAC metadata path must not be a symlink."; return 1; }
   install -d -o root -g root -m 0700 /etc/lam /etc/lam/rbac || return 1
   if [[ -e "$LAM_RBAC_MANIFEST" ]]; then
@@ -221,6 +224,10 @@ lam_rbac_initialize() {
 
 lam_rbac_health_check() {
   local role group description actions gid record status=0 sudo_group members
+  if ! lam_rbac_roles >/dev/null; then
+    printf '[FAIL] Role registry is missing or invalid.\n'
+    return 1
+  fi
   printf '%s\n' "RBAC HEALTH CHECK"
   printf '%s\n' '----------------------------------------------'
   if [[ ! -r "$LAM_RBAC_MANIFEST" ]]; then
@@ -260,6 +267,7 @@ lam_rbac_health_check() {
 
 lam_rbac_repair() {
   local role group description actions record old_gid old_role gid tmp
+  lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; repair stopped."; return 1; }
   [[ ! -L /etc/lam && ! -L /etc/lam/rbac && ! -L "$LAM_RBAC_MANIFEST" ]] || { lam_error "RBAC metadata path must not be a symlink."; return 1; }
   [[ -r "$LAM_RBAC_MANIFEST" && "$(stat -c '%U:%G:%a' "$LAM_RBAC_MANIFEST" 2>/dev/null)" == "root:root:600" ]] || { lam_error "Cannot repair without a secure ownership manifest."; return 1; }
   tmp=$(mktemp "${LAM_RBAC_MANIFEST}.tmp.XXXXXX") || return 1
@@ -353,6 +361,7 @@ lam_service_list() { printf '%s\n' "Attached services (SCOPE / OWNER / UNIT):"; 
 lam_assign_role() {
   local username="$1" role="$2" group candidate old_group
   local -a old_roles=()
+  lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; assignment stopped."; return 1; }
   lam_user_exists "$username" || { lam_warn "User does not exist."; return 1; }
   group=$(lam_role_group "$role") || { lam_warn "Unknown role."; return 1; }
   [[ "$username" != root || "$role" == super-admin ]] || { lam_warn "Refusing to downgrade root."; return 1; }
