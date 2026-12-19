@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.2.5
+- Make Quickstart self-contained; it no longer downloads or executes a separate installer script.
+- Pin the source archive to a reviewed commit and validate source files and Bash syntax before installation.
+- Extract directly into the existing temporary directory, eliminating the nested extraction-path failure.
+- Remove the `unzip` dependency from the one-command Quickstart path.
+
+
 ## v2.2.4
 - Replace ZIP/unzip distribution with GitHub TAR.GZ archives extracted using the standard `tar` utility.
 - Remove the installer dependency on the optional `unzip` package.
