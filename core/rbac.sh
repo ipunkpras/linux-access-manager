@@ -105,8 +105,9 @@ lam_rbac_validate_manifest() {
 
 lam_rbac_build_sudoers_candidate() {
   local tmp role group description actions scope owner unit extra action helper alias super_group
-  local registry_rows user_record user_uid joined
+  local registry_rows user_record user_uid joined tab
   local -a commands=() action_list=()
+  tab=$(printf '\011')
   lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; refusing to generate sudoers."; return 1; }
   lam_have visudo || { lam_warn "visudo is unavailable; cannot safely install sudo policy."; return 1; }
   [[ -x "$LAM_SERVICE_HELPER" && -x "$LAM_SERVICE_ADMIN_HELPER" && -x "$LAM_SERVICE_OPERATOR_HELPER" ]] || {
@@ -119,10 +120,15 @@ lam_rbac_build_sudoers_candidate() {
   {
     printf '# Managed by Linux Access Manager. Do not edit manually.\n'
     printf '%%%s ALL=(ALL:ALL) ALL\n' "$super_group"
-    while IFS=$'\t' read -r role group description actions; do
+    while IFS="$tab" read -r role group description actions; do
       [[ "$role" == super-admin || "$actions" == none || "$actions" == ALL ]] && continue
       commands=()
-      while IFS=
+      while IFS="$tab" read -r scope owner unit extra; do
+        [[ -n "$scope" && -n "$owner" && -n "$unit" && -z "$extra" ]] || {
+          lam_error "Malformed service registry row; refusing to generate sudoers."
+          rm -f -- "$tmp"; return 1
+        }
+        if [[ "$scope" == system ]]; then
           [[ "$owner" == SYSTEM ]] || { lam_error "Invalid system-service owner in registry."; rm -f -- "$tmp"; return 1; }
         elif [[ "$scope" == user ]]; then
           [[ "$owner" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]] || { lam_error "Invalid user-service owner in registry."; rm -f -- "$tmp"; return 1; }
