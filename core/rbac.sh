@@ -267,7 +267,8 @@ lam_rbac_health_check() {
       id -nG "$username" 2>/dev/null | tr ' ' '\n' | grep -Fxq "$managed_group" && ((role_count+=1)) || true
     done
     if (( role_count > 1 )); then
-      printf '[WARN] User %s belongs to %d LAM role groups; assignment should be reconciled.\n' "$username" "$role_count"
+      printf '[FAIL] User %s belongs to %d LAM role groups; reconcile the role assignment.\n' "$username" "$role_count"
+      status=1
     fi
   done < <(getent passwd)
   for helper in "$LAM_SERVICE_HELPER" "$LAM_SERVICE_ADMIN_HELPER" "$LAM_SERVICE_OPERATOR_HELPER"; do
