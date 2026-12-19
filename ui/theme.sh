@@ -30,7 +30,11 @@ ui_header() {
   printf '%s╭──────────────────────────────────────────────────────────────────────╮%s\n' "$UI_CYAN" "$UI_RESET"
   printf '%s│%s  %s◆ LAM%s  %sLINUX ACCESS MANAGER%s                         %sv%s%s\n' \
     "$UI_CYAN" "$UI_RESET" "$UI_VIOLET" "$UI_RESET" "$UI_BOLD" "$UI_RESET" "$UI_MUTED" "$LAM_VERSION" "$UI_RESET"
-  printf '%s│%s  %sIdentity · Users · Groups · Privileges%s\n' "$UI_CYAN" "$UI_RESET" "$UI_MUTED" "$UI_RESET"
+  if [[ "${LAM_READONLY:-0}" == 1 ]]; then
+    printf '%s│%s  %sREAD-ONLY MODE · Inspection only · Mutations disabled%s\n' "$UI_CYAN" "$UI_RESET" "$UI_YELLOW" "$UI_RESET"
+  else
+    printf '%s│%s  %sIdentity · Users · Groups · Privileges%s\n' "$UI_CYAN" "$UI_RESET" "$UI_MUTED" "$UI_RESET"
+  fi
   printf '%s├──────────────────────────────────────────────────────────────────────┤%s\n' "$UI_CYAN" "$UI_RESET"
   printf '%s│%s  %-28.28s  %-34.34s%s\n' "$UI_CYAN" "$UI_RESET" "HOST  $HOST_NAME" "OS  $OS_NAME" "$UI_CYAN"
   printf '%s╰──────────────────────────────────────────────────────────────────────╯%s\n' "$UI_CYAN" "$UI_RESET"

@@ -1,4 +1,4 @@
-# Linux Access Manager (LAM) v2.7.0
+# Linux Access Manager (LAM) v2.7.1
 
 Standalone Bash TUI for on-demand Linux user/group/RBAC administration, service access management, audit, and system information.
 
@@ -8,11 +8,11 @@ Standalone Bash TUI for on-demand Linux user/group/RBAC administration, service 
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/ipunkpras/linux-access-manager/main/lam-quickstart.sh)"
 ```
 
-LAM runs only when explicitly launched. It installs no systemd daemon, background agent, or cron job.
+LAM runs only when explicitly launched. `--readonly` exposes inspection screens only and hides user, group, role-assignment, service-attachment, RBAC initialization/adoption/repair, and sudoers-regeneration actions. It installs no systemd daemon, background agent, or cron job.
 
 ## Lifecycle
 
-- Run: `sudo lam`
+- Run: `sudo lam`\n- Read-only inspection mode: `sudo lam --readonly`
 - Verify installation metadata: `sudo lam --check-installation`
 - Preview cleanup: `sudo lam --purge --dry-run`
 - Purge: `sudo lam --purge`

@@ -40,7 +40,13 @@ lam_count_groups() {
 }
 
 lam_count_group_members() {
-  local group
+  local group entry
   group="$1"
-  getent group "$group" 2>/dev/null | awk -F: '{n=split($4,a,","); if ($4=="") n=0; print n+0}'
+  # A missing role group is normal before RBAC initialization on a fresh host.
+  # Do not let getent's non-zero status break the dashboard under pipefail.
+  entry=$(getent group "$group" 2>/dev/null) || {
+    printf '0'
+    return 0
+  }
+  awk -F: '{n=split($4,a,","); if ($4=="") n=0; print n+0}' <<< "$entry"
 }

@@ -2,19 +2,22 @@
 
 ui_dashboard() {
   local users groups admins operators roles admin_group operator_group
-  users=$(lam_count_human_users)
-  groups=$(lam_count_groups)
+  users=$(lam_count_human_users 2>/dev/null) || users=0
+  groups=$(lam_count_groups 2>/dev/null) || groups=0
   admin_group=$(lam_role_group super-admin || printf '%s' "$LAM_ADMIN_GROUP")
   operator_group=$(lam_role_group operator || printf '%s' "$LAM_OPERATOR_GROUP")
-  admins=$(lam_count_group_members "$admin_group")
-  operators=$(lam_count_group_members "$operator_group")
-  roles=$(lam_rbac_roles | awk -F '\t' 'END {print NR+0}' || printf 0)
+  admins=$(lam_count_group_members "$admin_group" 2>/dev/null) || admins=0
+  operators=$(lam_count_group_members "$operator_group" 2>/dev/null) || operators=0
+  roles=$(lam_rbac_roles 2>/dev/null | awk -F '\t' 'END {print NR+0}') || roles=0
 
   printf '\n  %sOVERVIEW%s\n\n' "$UI_BOLD" "$UI_RESET"
   ui_card "TOTAL USERS" "$users"
   ui_card "TOTAL GROUPS" "$groups"
   ui_card "SUPER ADMINS" "$admins"
   ui_card "OPERATORS" "$operators"
+  if [[ "${LAM_READONLY:-0}" == 1 ]]; then
+    printf '\n  %sSECURITY MODE: READ-ONLY\n' "$UI_YELLOW"
+  fi
   printf '\n  %sMANAGEMENT%s\n' "$UI_BOLD" "$UI_RESET"
   printf '    User lifecycle     %sCreate · Review · Edit · Delete%s\n' "$UI_MUTED" "$UI_RESET"
   printf '    Group management   %sCreate · Membership%s\n' "$UI_MUTED" "$UI_RESET"
@@ -25,17 +28,22 @@ ui_dashboard() {
 ui_user_screen() {
   local data
   while true; do
-    ui_menu "USER MANAGEMENT" \
-      "List regular users" "List system/service accounts" "List all accounts" "Review user details" "Create user" "Edit user" "Delete user" || return 0
+    if [[ "${LAM_READONLY:-0}" == 1 ]]; then
+      ui_menu "USER MANAGEMENT · READ-ONLY" \
+        "List regular users" "List system/service accounts" "List all accounts" "Review user details" || return 0
+    else
+      ui_menu "USER MANAGEMENT" \
+        "List regular users" "List system/service accounts" "List all accounts" "Review user details" "Create user" "Edit user" "Delete user" || return 0
+    fi
     case "$UI_RESULT" in
       -1) return 0 ;;
       0) data=$(lam_list_regular_users); ui_finder "REGULAR USERS" "$data" 2 ;;
       1) data=$(lam_list_system_accounts); ui_finder "SYSTEM / SERVICE ACCOUNTS" "$data" 2 ;;
       2) data=$(lam_list_all_accounts); ui_finder "ALL ACCOUNTS" "$data" 2 ;;
       3) ui_clear; ui_header; lam_review_user || lam_warn "User review completed with a warning."; ui_pause ;;
-      4) ui_clear; ui_header; lam_create_user; ui_pause ;;
-      5) ui_clear; ui_header; lam_edit_user; ui_pause ;;
-      6) ui_clear; ui_header; lam_delete_user; ui_pause ;;
+      4) [[ "${LAM_READONLY:-0}" == 1 ]] || { ui_clear; ui_header; lam_create_user; ui_pause; } ;;
+      5) [[ "${LAM_READONLY:-0}" == 1 ]] || { ui_clear; ui_header; lam_edit_user; ui_pause; } ;;
+      6) [[ "${LAM_READONLY:-0}" == 1 ]] || { ui_clear; ui_header; lam_delete_user; ui_pause; } ;;
     esac
   done
 }
@@ -43,14 +51,18 @@ ui_user_screen() {
 ui_group_screen() {
   local data
   while true; do
-    ui_menu "GROUP MANAGEMENT" \
-      "List groups" "Create group" "Add existing user to group" "Remove user from group" || return 0
+    if [[ "${LAM_READONLY:-0}" == 1 ]]; then
+      ui_menu "GROUP MANAGEMENT · READ-ONLY" "List groups" || return 0
+    else
+      ui_menu "GROUP MANAGEMENT" \
+        "List groups" "Create group" "Add existing user to group" "Remove user from group" || return 0
+    fi
     case "$UI_RESULT" in
       -1) return 0 ;;
       0) data=$(lam_list_groups); ui_finder "GROUPS" "$data" 2 ;;
-      1) ui_clear; ui_header; lam_create_group; ui_pause ;;
-      2) ui_clear; ui_header; lam_add_user_to_group; ui_pause ;;
-      3) ui_clear; ui_header; lam_remove_user_from_group; ui_pause ;;
+      1) [[ "${LAM_READONLY:-0}" == 1 ]] || { ui_clear; ui_header; lam_create_group; ui_pause; } ;;
+      2) [[ "${LAM_READONLY:-0}" == 1 ]] || { ui_clear; ui_header; lam_add_user_to_group; ui_pause; } ;;
+      3) [[ "${LAM_READONLY:-0}" == 1 ]] || { ui_clear; ui_header; lam_remove_user_from_group; ui_pause; } ;;
     esac
   done
 }
@@ -58,24 +70,49 @@ ui_group_screen() {
 ui_access_screen() {
   local data
   while true; do
-    ui_menu "ACCESS CONTROL" \
-      "Assign role to user" \
-      "View role groups and sudoers policy" \
-      "Discover and attach system/user services" \
-      "List attached services" \
-      "Detach a managed service" \
-      "RBAC Initialization" \
-      "Adopt existing role groups (upgrade)" \
-      "RBAC Health Check" \
-      "RBAC Configuration Repair" \
-      "Regenerate/validate sudoers policy" || return 0
+    if [[ "${LAM_READONLY:-0}" == 1 ]]; then
+      ui_menu "ACCESS CONTROL · READ-ONLY" \
+        "View role groups and sudoers policy" \
+        "List attached services" \
+        "RBAC Health Check" || return 0
+    else
+      ui_menu "ACCESS CONTROL" \
+        "Assign role to user" \
+        "View role groups and sudoers policy" \
+        "Discover and attach system/user services" \
+        "List attached services" \
+        "Detach a managed service" \
+        "RBAC Initialization" \
+        "Adopt existing role groups (upgrade)" \
+        "RBAC Health Check" \
+        "RBAC Configuration Repair" \
+        "Regenerate/validate sudoers policy" || return 0
+    fi
     case "$UI_RESULT" in
       -1) return 0 ;;
-      0) ui_clear; ui_header; lam_role_menu; ui_pause ;;
-      1) data=$(lam_role_status); ui_finder "ROLE GROUPS & SUDOERS POLICY" "$data" 0 ;;
-      2) ui_clear; ui_header; lam_service_attach; ui_pause ;;
-      3) data=$(lam_service_list); ui_finder "ATTACHED SERVICES" "$data" 1 ;;
-      4) ui_clear; ui_header; lam_service_detach; ui_pause ;;
+      0)
+        if [[ "${LAM_READONLY:-0}" == 1 ]]; then
+          data=$(lam_role_status); ui_finder "ROLE GROUPS & SUDOERS POLICY" "$data" 0
+        else
+          ui_clear; ui_header; lam_role_menu; ui_pause
+        fi
+        ;;
+      1)
+        if [[ "${LAM_READONLY:-0}" == 1 ]]; then
+          data=$(lam_service_list); ui_finder "ATTACHED SERVICES" "$data" 1
+        else
+          data=$(lam_role_status); ui_finder "ROLE GROUPS & SUDOERS POLICY" "$data" 0
+        fi
+        ;;
+      2)
+        if [[ "${LAM_READONLY:-0}" == 1 ]]; then
+          data=$(lam_rbac_health_check || true); printf '%s\n' "$data"; ui_pause
+        else
+          ui_clear; ui_header; lam_service_attach; ui_pause
+        fi
+        ;;
+      3) [[ "${LAM_READONLY:-0}" == 1 ]] || { data=$(lam_service_list); ui_finder "ATTACHED SERVICES" "$data" 1; } ;;
+      4) [[ "${LAM_READONLY:-0}" == 1 ]] || { ui_clear; ui_header; lam_service_detach; ui_pause; } ;;
       5)
         ui_clear; ui_header
         printf '%s\n' "RBAC INITIALIZATION REVIEW"
