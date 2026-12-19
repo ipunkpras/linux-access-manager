@@ -1,4 +1,4 @@
-# Linux Access Manager (LAM) v2.5.2
+# Linux Access Manager (LAM) v2.6.0
 
 Standalone Bash TUI for on-demand Linux user/group/RBAC administration, service access management, audit, and system information.
 
@@ -46,6 +46,8 @@ Bash 4+, root for privileged operations, standard Linux account utilities, `curl
 LAM-managed roles are not a complete OS security boundary. Review other sudoers files, sudo/wheel memberships, SSH keys, Linux capabilities, container runtime access, service credentials, cron/systemd permissions, and external identity grants independently. Read Only means no sudo grant from LAM; it does not make filesystems globally read-only.
 
 Test in a disposable VM or snapshot before production use. Cross-distribution integration testing is not yet complete.
+
+Startup is inspection-only: launching LAM does not create/migrate managed groups or regenerate sudoers. RBAC initialization and policy changes occur only after an explicit administrative action.
 
 
 ### Interactive list finder (2.5.4)

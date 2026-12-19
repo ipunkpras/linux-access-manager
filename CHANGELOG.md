@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.6.0
+- Make application startup inspection-only; defer managed role-group migration/creation and sudoers generation until an explicit administrative action.
+- Add explicit Initialize/repair managed RBAC menu action.
+- Add contextual user/group selection prompts.
+
+
+
 ## 2.5.6
 - Integrate user/group search and selection into one interactive loop; users can filter and select without exiting Finder first.
 - Number selection applies to the currently filtered results; exact username/group selection is supported; :q cancels directly.

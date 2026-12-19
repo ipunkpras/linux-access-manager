@@ -44,7 +44,7 @@ lam_select_user() {
       printf '\n  %s%s%d user(s) available%s\n' "$UI_DIM" "$UI_MUTED" "${#names[@]}" "$UI_RESET"
     fi
     printf '\n'
-    read -r -p "Search or select (number/username; :q=cancel): " input || return 1
+    read -r -p "$prompt — search or select (number/username; :q=cancel): " input || return 1
     case "$input" in :q|:Q|:back|:BACK|:cancel|:CANCEL) return 1 ;; esac
     if [[ -z "$input" ]]; then query=""; continue; fi
 

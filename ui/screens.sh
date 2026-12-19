@@ -56,7 +56,7 @@ ui_access_screen() {
   local data
   while true; do
     ui_menu "ACCESS CONTROL" \
-      "Assign role to user" "View role groups and sudoers policy" "Discover and attach system/user services" "List attached services" "Detach a managed service" "Regenerate/validate sudoers policy" || return 0
+      "Assign role to user" "View role groups and sudoers policy" "Discover and attach system/user services" "List attached services" "Detach a managed service" "Regenerate/validate sudoers policy" "Initialize/repair managed RBAC" || return 0
     case "$UI_RESULT" in
       -1) return 0 ;;
       0) ui_clear; ui_header; lam_role_menu; ui_pause ;;
@@ -65,6 +65,7 @@ ui_access_screen() {
       3) data=$(lam_service_list); ui_finder "ATTACHED SERVICES" "$data" 1 ;;
       4) ui_clear; ui_header; lam_service_detach; ui_pause ;;
       5) ui_clear; ui_header; lam_generate_sudoers && lam_success "Policy validated and refreshed."; ui_pause ;;
+      6) ui_clear; ui_header; lam_ensure_role_groups && lam_generate_sudoers && lam_success "Managed role groups and sudoers policy initialized/validated."; ui_pause ;;
     esac
   done
 }
@@ -74,8 +75,7 @@ lam_main() {
   lam_require_root
   lam_require_commands
   lam_detect_system
-  lam_ensure_role_groups
-  lam_generate_sudoers || lam_die "Initial RBAC sudoers policy validation/installation failed."
+  # Inspection-only startup: no role migration, group creation, or sudoers rewrite.
 
   while true; do
     ui_clear

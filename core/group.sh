@@ -40,7 +40,7 @@ lam_select_group() {
       printf '\n  %s%s%d group(s) available%s\n' "$UI_DIM" "$UI_MUTED" "${#names[@]}" "$UI_RESET"
     fi
     printf '\n'
-    read -r -p "Search or select (number/group; :q=cancel): " input || return 1
+    read -r -p "$prompt — search or select (number/group; :q=cancel): " input || return 1
     case "$input" in :q|:Q|:back|:BACK|:cancel|:CANCEL) return 1 ;; esac
     if [[ -z "$input" ]]; then query=""; continue; fi
 
