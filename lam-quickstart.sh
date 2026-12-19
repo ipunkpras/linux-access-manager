@@ -22,7 +22,7 @@ if [[ ${1:-} == --dry-run-purge ]]; then
   [[ -x "$PURGE_BIN" ]] || die "LAM purge utility is not installed."
   exec "$PURGE_BIN" --dry-run "$@"
 fi
-for cmd in curl tar bash find install cp mv ln chmod date sed head tr sha256sum stat awk; do command -v "$cmd" >/dev/null 2>&1 || die "Required command not found: $cmd"; done
+for cmd in curl tar bash find install cp mv ln chmod chown date sed head tr sha256sum stat awk; do command -v "$cmd" >/dev/null 2>&1 || die "Required command not found: $cmd"; done
 [[ ! -L "$INSTALL_DIR" ]] || die "$INSTALL_DIR is a symlink; inspect it before continuing."
 TMP="$(mktemp -d)"
 STAGE="${INSTALL_DIR}.staging.$$"
@@ -45,7 +45,9 @@ while IFS= read -r -d '' file; do bash -n "$file" || die "Syntax validation fail
 say "Staging installation..."
 install -d -o root -g root -m 0755 "$STAGE"
 cp -a "$SRC/VERSION" "$SRC/lam" "$SRC/core" "$SRC/ui" "$SRC/config" "$SRC/helpers" "$SRC/README.md" "$SRC/CHANGELOG.md" "$STAGE/"
+chown -R root:root "$STAGE"
 chmod 0755 "$STAGE/lam"
+chmod 0644 "$STAGE/config/rbac/roles.tsv"
 install -d -o root -g root -m 0755 /usr/local/libexec /usr/local/sbin /var/lib/lam
 install -o root -g root -m 0755 "$STAGE/helpers/lam-service" /usr/local/libexec/lam-service
 install -o root -g root -m 0755 "$STAGE/helpers/lam-service-admin" /usr/local/libexec/lam-service-admin
