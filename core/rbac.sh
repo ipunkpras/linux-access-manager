@@ -20,7 +20,8 @@ lam_remove_managed_roles() {
 }
 
 LAM_USER_SERVICE_HELPER="/usr/local/libexec/lam-user-service"
-LAM_USER_SERVICE_ACTION_HELPER="/usr/local/libexec/lam-user-service-action"
+LAM_USER_SERVICE_ADMIN_HELPER="/usr/local/libexec/lam-user-service-admin"
+LAM_USER_SERVICE_OPERATOR_HELPER="/usr/local/libexec/lam-user-service-operator"
 lam_user_service_discover() {
   [[ -x "$LAM_USER_SERVICE_HELPER" ]] || { lam_warn "User-service helper is not installed."; return 1; }
   "$LAM_USER_SERVICE_HELPER" discover
@@ -75,8 +76,8 @@ lam_generate_sudoers() {
         done
         operator_commands+=("$systemctl status $unit" "$systemctl restart $unit")
       done
-      [[ -x "$LAM_USER_SERVICE_ACTION_HELPER" ]] && admin_commands+=("$LAM_USER_SERVICE_ACTION_HELPER *")
-      [[ -x "$LAM_USER_SERVICE_ACTION_HELPER" ]] && operator_commands+=("$LAM_USER_SERVICE_ACTION_HELPER *")
+      [[ -x "$LAM_USER_SERVICE_ADMIN_HELPER" ]] && admin_commands+=("$LAM_USER_SERVICE_ADMIN_HELPER *")
+      [[ -x "$LAM_USER_SERVICE_OPERATOR_HELPER" ]] && operator_commands+=("$LAM_USER_SERVICE_OPERATOR_HELPER *")
       alias_admin=$(IFS=', '; printf '%s' "${admin_commands[*]}")
       alias_operator=$(IFS=', '; printf '%s' "${operator_commands[*]}")
       printf '\nCmnd_Alias LAM_ADMIN_CMDS = %s\n' "$alias_admin"

@@ -23,7 +23,7 @@ say "Downloading source commit $SOURCE_REF..."
 curl --proto '=https' --tlsv1.2 -fsSL "$ARCHIVE_URL" -o "$TMP/source.tar.gz" || die "Could not download source archive."
 tar -xzf "$TMP/source.tar.gz" -C "$TMP" || die "Could not extract source archive."
 SRC="$TMP/linux-access-manager-$SOURCE_REF"
-[[ -f "$SRC/VERSION" && -f "$SRC/lam" && -d "$SRC/core" && -d "$SRC/ui" && -d "$SRC/config" && -f "$SRC/helpers/lam-user-service" && -f "$SRC/helpers/lam-user-service-action" ]] || die "Extracted source tree is incomplete."
+[[ -f "$SRC/VERSION" && -f "$SRC/lam" && -d "$SRC/core" && -d "$SRC/ui" && -d "$SRC/config" && -f "$SRC/helpers/lam-user-service" && -f "$SRC/helpers/lam-user-service-admin" && -f "$SRC/helpers/lam-user-service-operator" ]] || die "Extracted source tree is incomplete."
 APP_VERSION="$(tr -d '\r\n' < "$SRC/VERSION")"
 SOURCE_VERSION="$(sed -n 's/^LAM_VERSION="\([^"]*\)"$/\1/p' "$SRC/lam" | head -n 1)"
 [[ -n "$APP_VERSION" && "$SOURCE_VERSION" == "$APP_VERSION" ]] || die "Version mismatch: VERSION='$APP_VERSION', launcher='${SOURCE_VERSION:-unknown}'."
@@ -37,7 +37,8 @@ cp -a "$SRC/VERSION" "$SRC/lam" "$SRC/core" "$SRC/ui" "$SRC/config" "$SRC/helper
 chmod 0755 "$STAGE/lam"
 install -d -o root -g root -m 0755 /usr/local/libexec
 install -o root -g root -m 0755 "$STAGE/helpers/lam-user-service" /usr/local/libexec/lam-user-service
-install -o root -g root -m 0755 "$STAGE/helpers/lam-user-service-action" /usr/local/libexec/lam-user-service-action
+install -o root -g root -m 0755 "$STAGE/helpers/lam-user-service-admin" /usr/local/libexec/lam-user-service-admin
+install -o root -g root -m 0755 "$STAGE/helpers/lam-user-service-operator" /usr/local/libexec/lam-user-service-operator
 if [[ -e "$INSTALL_DIR" ]]; then mv -- "$INSTALL_DIR" "$BACKUP"; HAD_OLD=1; fi
 if ! mv -- "$STAGE" "$INSTALL_DIR"; then
   if (( HAD_OLD )); then mv -- "$BACKUP" "$INSTALL_DIR"; fi
