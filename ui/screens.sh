@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 
 ui_dashboard() {
-  local users groups admins operators
+  local users groups admins operators roles
   users=$(lam_count_human_users)
   groups=$(lam_count_groups)
   admins=$(lam_count_group_members "$LAM_ADMIN_GROUP")
   operators=$(lam_count_group_members "$LAM_OPERATOR_GROUP")
+  roles=$(lam_rbac_roles | awk -F '\t' 'END {print NR+0}' || printf 0)
 
   printf '\n  %sOVERVIEW%s\n\n' "$UI_BOLD" "$UI_RESET"
   ui_card "TOTAL USERS" "$users"
@@ -15,7 +16,7 @@ ui_dashboard() {
   printf '\n  %sMANAGEMENT%s\n' "$UI_BOLD" "$UI_RESET"
   printf '    User lifecycle     %sCreate · Review · Edit · Delete%s\n' "$UI_MUTED" "$UI_RESET"
   printf '    Group management   %sCreate · Membership%s\n' "$UI_MUTED" "$UI_RESET"
-  printf '    Access control     %s5 default roles%s\n' "$UI_MUTED" "$UI_RESET"
+  printf '    Access control     %s%s configured roles%s\n' "$UI_MUTED" "$roles" "$UI_RESET"
   printf '    Audit              %sJSONL event history%s\n' "$UI_MUTED" "$UI_RESET"
 }
 
