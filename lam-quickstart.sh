@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Linux Access Manager Quickstart v2.2.9
+# Linux Access Manager Quickstart v2.2.10
 # Self-contained bootstrap: fetch, validate, install, and launch.
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-APP_VERSION="2.2.9"
+APP_VERSION="2.2.10"
 SOURCE_REF="b688b8577f618a18908675976f0d63f24b431ec3"
 REPO="ipunkpras/linux-access-manager"
 ARCHIVE_URL="https://github.com/$REPO/archive/$SOURCE_REF.tar.gz"

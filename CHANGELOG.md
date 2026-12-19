@@ -1,5 +1,8 @@
 # Changelog
 
+## v2.2.10
+- Fix literal `\\n` output in account inventory table; render each account on its own line.
+
 ## v2.2.9
 - Add separate regular-user, system/service-account, and all-account inventory views.
 - Classify accounts using UID_MIN, UID 0/65534, and non-interactive login shells.

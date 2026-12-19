@@ -74,8 +74,8 @@ lam_account_category() {
 
 lam_list_accounts() {
   local mode="${1:-all}" username uid gid gecos home shell category primary
-  printf '%-20s %-7s %-18s %-10s %-25s %s\\n' USER UID PRIMARY_GROUP CATEGORY HOME SHELL
-  printf '%s\\n' '---------------------------------------------------------------------------------------------------------------'
+  printf '%-20s %-7s %-18s %-10s %-25s %s\n' USER UID PRIMARY_GROUP CATEGORY HOME SHELL
+  printf '%s\n' '---------------------------------------------------------------------------------------------------------------'
   while IFS=: read -r username _ uid gid gecos home shell; do
     [[ "$uid" =~ ^[0-9]+$ ]] || continue
     category=$(lam_account_category "$username" "$uid" "$shell")
@@ -86,7 +86,7 @@ lam_list_accounts() {
       *) lam_warn "Unknown account-list mode: $mode"; return 1 ;;
     esac
     primary=$(getent group "$gid" | cut -d: -f1)
-    printf '%-20s %-7s %-18s %-10s %-25s %s\\n' "$username" "$uid" "${primary:-$gid}" "$category" "$home" "$shell"
+    printf '%-20s %-7s %-18s %-10s %-25s %s\n' "$username" "$uid" "${primary:-$gid}" "$category" "$home" "$shell"
   done < <(getent passwd)
 }
 
