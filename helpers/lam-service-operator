@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+[[ $# == 4 ]] || exit 2
+case "$1" in status|restart) ;; *) exit 2 ;; esac
+exec /usr/local/libexec/lam-service "$@"
