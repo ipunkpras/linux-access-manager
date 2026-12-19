@@ -1,4 +1,4 @@
-# Linux Access Manager (LAM) v2.2.3
+# Linux Access Manager (LAM) v2.2.4
 
 Standalone Bash TUI for managing local Linux users, groups, LAM-managed role membership, sudoers policy, audit logs, and system information.
 
@@ -10,7 +10,7 @@ Install and launch LAM with one command:
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/ipunkpras/linux-access-manager/main/lam-quickstart.sh)"
 ```
 
-The quickstart downloads the installer, checks its Bash syntax, installs the current `main` branch build, and launches the TUI. It requires root privileges, `curl`, and `unzip`. Review the bootstrap and installer scripts before running them as root. The `main` branch is mutable; for production, use a reviewed release/tag and checksum-pinned artifacts.
+The quickstart downloads the installer, checks its Bash syntax, installs the current `main` branch build, and launches the TUI. It requires root privileges, `curl`, and `tar` (normally included in base Linux installations). Review the bootstrap and installer scripts before running them as root. The `main` branch is mutable; for production, use a reviewed release/tag and checksum-pinned artifacts.
 
 ## Features
 - List, inspect, create, edit and delete local users.
@@ -25,7 +25,7 @@ The quickstart downloads the installer, checks its Bash syntax, installs the cur
 - Bash 4+.
 - Root privileges for account and sudoers operations.
 - Standard Linux account utilities: getent, id, useradd, usermod, userdel, groupadd, gpasswd and passwd.
-- curl and unzip for installation. The installer does not install OS packages.
+- curl and tar for installation. The installer does not install OS packages.
 - visudo is required to generate and validate the managed sudoers policy.
 
 ## Manual installation

@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Linux Access Manager installer/updater v2.2.2
+# Linux Access Manager installer/updater v2.2.4
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-APP_VERSION="2.2.2"
+APP_VERSION="2.2.4"
 APP="linux-access-manager"
 INSTALL_DIR="/opt/$APP"
 BIN_LINK="/usr/local/bin/lam"
 REF="${LAM_REF:-main}"
-ARCHIVE_URL="https://github.com/ipunkpras/linux-access-manager/archive/refs/heads/${REF}.zip"
+ARCHIVE_URL="https://github.com/ipunkpras/linux-access-manager/archive/refs/heads/${REF}.tar.gz"
 
 say() { printf '[INFO] %s\n' "$*"; }
 die() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
 
 [[ ${EUID:-$(id -u)} -eq 0 ]] || die "Run with sudo/root."
 command -v curl >/dev/null 2>&1 || die "curl is required."
-command -v unzip >/dev/null 2>&1 || die "unzip is required."
+command -v tar >/dev/null 2>&1 || die "tar is required."
 command -v bash >/dev/null 2>&1 || die "bash is required."
 
 [[ ! -L "$INSTALL_DIR" ]] || die "Install path is a symlink; inspect it and remove it before upgrading."
@@ -28,7 +28,7 @@ HAD_OLD=0
 cleanup() { rm -rf -- "$TMP" "$STAGE"; rm -f -- "$LINK_TMP"; }
 trap cleanup EXIT
 
-curl --proto '=https' --tlsv1.2 -fsSL "$ARCHIVE_URL" -o "$TMP/source.zip" || die "Could not download source archive."
+curl --proto '=https' --tlsv1.2 -fsSL "$ARCHIVE_URL" -o "$TMP/source.tar.gz" || die "Could not download source archive."
 unzip -q "$TMP/source.zip" -d "$TMP/source" || die "Could not extract source archive."
 SRC="$TMP/source/linux-access-manager-${REF}"
 [[ -f "$SRC/lam" && -d "$SRC/core" && -d "$SRC/ui" && -d "$SRC/config" ]] || die "Source tree is incomplete."

@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.2.4
+- Replace ZIP/unzip distribution with GitHub TAR.GZ archives extracted using the standard `tar` utility.
+- Remove the installer dependency on the optional `unzip` package.
+- Update Quickstart and installation documentation.
+
+
 ## v2.2.3
 - Add one-command quickstart bootstrap to install and immediately launch LAM.
 - Document quickstart usage and root-execution security considerations.

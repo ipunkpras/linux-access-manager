@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Linux Access Manager Quickstart v2.2.3
+# Linux Access Manager Quickstart v2.2.4
 # Installs the latest main-branch build and launches the TUI.
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-APP_VERSION="2.2.3"
+APP_VERSION="2.2.4"
 REPO_RAW="https://raw.githubusercontent.com/ipunkpras/linux-access-manager/main"
 INSTALLER_URL="$REPO_RAW/install.sh"
 
