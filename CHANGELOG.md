@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.5.0
+- Add dual-scope discovery for system services and active-user-manager services.
+- Add root-owned registry for attached system/user services with legacy user-registry compatibility.
+- Add scope-aware Administrator and Operator wrappers with server-side validation.
+- Discovery and attachment do not change service configuration or lifecycle.
+
+
 ## v2.4.0
 - Define LAM as an on-demand CLI/TUI; no daemon, background agent, or scheduled task is installed.
 - Add safe purge with dry-run, explicit confirmation, optional external backup, and checksum-based installed-file verification.

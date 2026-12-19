@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-LAM_VERSION="2.4.0"
+LAM_VERSION="2.5.0"
 if [[ ${1:-} == --purge ]]; then
   shift
   exec /usr/local/sbin/lam-purge "$@"

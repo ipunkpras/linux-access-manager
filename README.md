@@ -1,4 +1,4 @@
-# Linux Access Manager (LAM) v2.4.0
+# Linux Access Manager (LAM) v2.5.0
 
 Standalone Bash TUI for on-demand Linux user/group/RBAC administration, service access management, audit, and system information.
 
@@ -31,7 +31,7 @@ Purge does NOT delete Linux users, groups, passwords, SSH keys, home directories
 - `/usr/local/libexec/lam-user-service*`
 - `/usr/local/sbin/lam-purge`
 - `/var/lib/lam/installed-files.sha256`
-- `/etc/lam/user-services.tsv`
+- `/etc/lam/services.tsv`
 - `/etc/sudoers.d/90-lam-managed`
 - `/var/log/lam/audit.jsonl`
 
