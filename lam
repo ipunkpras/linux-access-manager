@@ -3,11 +3,14 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-LAM_VERSION="2.7.0"
+LAM_VERSION="2.7.1"
 if [[ ${1:-} == --purge ]]; then
   shift
   exec /usr/local/sbin/lam-purge "$@"
 fi
+if [[ ${1:-} == --readonly ]] && { LAM_READONLY=1; shift; }
+LAM_READONLY="${LAM_READONLY:-0}"
+export LAM_READONLY
 if [[ ${1:-} == --check-installation ]]; then
   [[ -x /usr/local/sbin/lam-purge && -f /var/lib/lam/installed-files.sha256 ]] || {
     printf 'LAM installation metadata is incomplete.\n' >&2; exit 1;
@@ -15,7 +18,7 @@ if [[ ${1:-} == --check-installation ]]; then
   printf 'LAM %s installation metadata: OK\n' "$LAM_VERSION"
   exit 0
 fi
-[[ $# -eq 0 ]] || { printf 'Usage: lam [--check-installation|--purge]\n' >&2; exit 2; }
+[[ $# -eq 0 ]] || { printf 'Usage: lam [--readonly|--check-installation|--purge]\n' >&2; exit 2; }
 
 LAM_ENTRY="$(readlink -f -- "${BASH_SOURCE[0]}")"
 LAM_ROOT="$(cd -- "$(dirname -- "$LAM_ENTRY")" && pwd -P)"
