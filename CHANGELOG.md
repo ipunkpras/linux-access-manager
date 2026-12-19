@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.2.10 maintenance
+- Centralize application version metadata in VERSION and validate it against the launcher.
+- Make install.sh delegate to the canonical Quickstart to prevent installer/version drift.
+- Add source and installer consistency checks to CI.
+
 ## v2.2.10
 - Fix literal `\\n` output in account inventory table; render each account on its own line.
 

@@ -1,4 +1,4 @@
-# Linux Access Manager (LAM) v2.2.7
+# Linux Access Manager (LAM) v2.2.10
 
 Standalone Bash TUI for managing local Linux users, groups, LAM-managed role membership, sudoers policy, audit logs, and system information.
 
@@ -39,7 +39,7 @@ sudo bash install.sh
 sudo lam
 ```
 
-The installer downloads the selected branch archive (default: main), validates required source files and Bash syntax, stages the application under /opt, and installs /usr/local/bin/lam. To select another branch, set `LAM_REF` before running the installer.
+Both installation commands delegate to the same pinned Quickstart implementation. The Quickstart reads the version from the source VERSION file and verifies it matches LAM_VERSION in the launcher before installing. install.sh is a compatibility wrapper and contains no independent version or installation logic.
 
 ## Installed locations
 
