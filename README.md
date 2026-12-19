@@ -46,3 +46,7 @@ Bash 4+, root for privileged operations, standard Linux account utilities, `curl
 LAM-managed roles are not a complete OS security boundary. Review other sudoers files, sudo/wheel memberships, SSH keys, Linux capabilities, container runtime access, service credentials, cron/systemd permissions, and external identity grants independently. Read Only means no sudo grant from LAM; it does not make filesystems globally read-only.
 
 Test in a disposable VM or snapshot before production use. Cross-distribution integration testing is not yet complete.
+
+
+### Interactive list finder (2.5.4)
+Long read-only lists provide case-insensitive substring filtering. Enter an empty query to show all rows, enter a search term to filter, or `:q` to return to the previous menu. Finder is available for account lists, groups, discovered/attached services, role policy, audit events, and system information.
