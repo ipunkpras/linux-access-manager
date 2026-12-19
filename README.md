@@ -1,4 +1,4 @@
-# Linux Access Manager (LAM) v2.2.5
+# Linux Access Manager (LAM) v2.2.7
 
 Standalone Bash TUI for managing local Linux users, groups, LAM-managed role membership, sudoers policy, audit logs, and system information.
 
@@ -14,7 +14,7 @@ The quickstart is self-contained: it downloads a source archive pinned to a revi
 
 ## Features
 - List, inspect, create, edit and delete local users.
-- Create groups and manage memberships.
+- Create groups and manage memberships with numbered group selection.
 - Manage five LAM role groups and a dedicated sudoers drop-in.
 - Review audit logs and system information.
 - Native Bash + ANSI TUI; no external TUI framework.
