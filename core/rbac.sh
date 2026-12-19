@@ -29,46 +29,61 @@ lam_service_discover() {
   printf '%s\n' "[USER SERVICES]"
   "$LAM_SERVICE_HELPER" discover-user
 }
-lam_service_attach() {
-  local output scope owner unit found
-  output=$("$LAM_SERVICE_HELPER" discover-system) || return 1
-  output+=$'\n'
-  output+=$("$LAM_SERVICE_HELPER" discover-user) || true
-  [[ -n "${output//$'\n'/}" ]] || { lam_warn "No running system or user services found."; return 1; }
-  local display
-  display=$(printf '%s\n' "$output" | awk -F '\t' 'NF>=6 {printf "%-8s %-16s %-38s %-10s %-10s %s\n",$1,$2,$3,$4,$5,$6}')
-  ui_finder "DISCOVERED RUNNING SERVICES" "SCOPE / OWNER / UNIT / ACTIVE / SUB / DESCRIPTION
---------------------------------------------------------------------------------------------------------------
-$display" 2
-  ui_prompt "Scope (system/user)" scope || return 0
-  [[ "$scope" == system || "$scope" == user ]] || { lam_warn "Invalid scope."; return 1; }
-  if [[ "$scope" == system ]]; then owner=SYSTEM; else ui_prompt "Owner username" owner || return 0; fi
-  ui_prompt "Exact service unit" unit || return 0
-  found=$(awk -F '\t' -v s="$scope" -v o="$owner" -v n="$unit" '$1==s && $2==o && $3==n {print "yes";exit}' <<< "$output")
-  [[ "$found" == yes ]] || { lam_warn "Service was not found in current discovery."; return 1; }
-  lam_confirm "Attach $scope service $unit (owner $owner)?" || return 0
-  "$LAM_SERVICE_HELPER" attach "$scope" "$owner" "$unit" || return 1
-  lam_generate_sudoers || { "$LAM_SERVICE_HELPER" detach "$scope" "$owner" "$unit" || true; return 1; }
-  lam_audit "SERVICE_ATTACH" "$scope/$owner/$unit" "SUCCESS"
-  lam_success "Attached $unit."
+lam_service_select() {
+  local mode="$1" input query="" row scope owner unit active sub desc display unitrow
+  local -a rows=() filtered=()
+  if [[ "$mode" == attach ]]; then
+    while IFS= read -r row; do [[ -n "$row" ]] && rows+=("$row"); done < <({ "$LAM_SERVICE_HELPER" discover-system; "$LAM_SERVICE_HELPER" discover-user || true; })
+  else
+    while IFS= read -r row; do [[ -n "$row" ]] && rows+=("$row"); done < <("$LAM_SERVICE_HELPER" list)
+  fi
+  ((${#rows[@]} > 0)) || { lam_warn "No services available for this operation."; return 1; }
+  while true; do
+    filtered=()
+    display=$(printf '%-5s %-8s %-16s %-38s %s\n' "NO." "SCOPE" "OWNER" "SERVICE" "STATUS")
+    display+=$'\n------------------------------------------------------------------------------------------------'
+    for row in "${rows[@]}"; do
+      IFS=$'\t' read -r scope owner unit active sub desc <<< "$row"
+      if [[ "$mode" == attach ]]; then [[ -z "$query" || "${scope,,} ${owner,,} ${unit,,} ${desc,,}" == *"${query,,}"* ]] || continue
+      else [[ -z "$query" || "${row,,}" == *"${query,,}"* ]] || continue; fi
+      filtered+=("$row")
+      if [[ "$mode" == attach ]]; then display+=$(printf '\n%-5s %-8s %-16s %-38s %s' "${#filtered[@]}" "$scope" "$owner" "$unit" "$active/$sub")
+      else display+=$(printf '\n%-5s %-8s %-16s %s' "${#filtered[@]}" "$scope" "$owner" "$unit"); fi
+    done
+    ui_clear; ui_header
+    printf '\n  %s%s%s\n' "$UI_BOLD" "$([[ $mode == attach ]] && printf 'DISCOVERED RUNNING SERVICES' || printf 'ATTACHED SERVICES')" "$UI_RESET"
+    printf '%s\n' "$display"
+    printf '\n  %s%s%d matching service(s)%s\n\n' "$UI_DIM" "$UI_MUTED" "${#filtered[@]}" "$UI_RESET"
+    read -r -p "Search or select (number/service; :q=cancel): " input || return 1
+    case "$input" in :q|:Q|:back|:BACK|:cancel|:CANCEL) return 1 ;; esac
+    if [[ -z "$input" ]]; then query=""; continue; fi
+    row=""
+    if [[ "$input" =~ ^[0-9]+$ ]] && ((input >= 1 && input <= ${#filtered[@]})); then row="${filtered[$((input-1))]}"
+    else
+      for unitrow in "${filtered[@]}"; do IFS=$'\t' read -r scope owner unit active sub desc <<< "$unitrow"; if [[ "${unit,,}" == "${input,,}" ]]; then row="$unitrow"; break; fi; done
+      if [[ -z "$row" ]]; then query="$input"; continue; fi
+    fi
+    IFS=$'\t' read -r scope owner unit active sub desc <<< "$row"
+    printf '\n%s\n' "$([[ $mode == attach ]] && printf 'SERVICE ATTACHMENT REVIEW' || printf 'SERVICE DETACHMENT REVIEW')"
+    printf '%s\n' '----------------------------------------------'
+    printf '  Scope   : %s\n  Owner   : %s\n  Service : %s\n' "$scope" "$owner" "$unit"
+    [[ "$mode" == attach ]] && printf '  Status  : %s/%s\n' "$active" "$sub"
+    lam_confirm "$([[ $mode == attach ]] && printf 'Attach this service?' || printf 'Detach this service from LAM policy?')" || return 0
+    if [[ "$mode" == attach ]]; then
+      "$LAM_SERVICE_HELPER" attach "$scope" "$owner" "$unit" || return 1
+      if ! lam_generate_sudoers; then "$LAM_SERVICE_HELPER" detach "$scope" "$owner" "$unit" || true; return 1; fi
+      lam_audit "SERVICE_ATTACH" "$scope/$owner/$unit" "SUCCESS"; lam_success "Attached $unit."
+    else
+      "$LAM_SERVICE_HELPER" detach "$scope" "$owner" "$unit" || return 1
+      lam_generate_sudoers || return 1
+      lam_audit "SERVICE_DETACH" "$scope/$owner/$unit" "SUCCESS"; lam_success "Detached $unit."
+    fi
+    return 0
+  done
 }
-lam_service_list() {
-  printf '%s\n' "Attached services (SCOPE / OWNER / UNIT):"
-  "$LAM_SERVICE_HELPER" list | awk -F '\t' '{printf "%-8s %-16s %s\n",$1,$2,$3}'
-}
-lam_service_detach() {
-  local scope owner unit
-  lam_service_list
-  ui_prompt "Scope (system/user)" scope || return 0
-  [[ "$scope" == system || "$scope" == user ]] || return 1
-  if [[ "$scope" == system ]]; then owner=SYSTEM; else ui_prompt "Owner username" owner || return 0; fi
-  ui_prompt "Exact service unit" unit || return 0
-  lam_confirm "Detach $scope service $unit?" || return 0
-  "$LAM_SERVICE_HELPER" detach "$scope" "$owner" "$unit" || return 1
-  lam_generate_sudoers || return 1
-  lam_audit "SERVICE_DETACH" "$scope/$owner/$unit" "SUCCESS"
-  lam_success "Detached $unit."
-}
+lam_service_attach() { lam_service_select attach; }
+lam_service_detach() { lam_service_select detach; }
+lam_service_list() { printf '%s\n' "Attached services (SCOPE / OWNER / UNIT):"; "$LAM_SERVICE_HELPER" list | awk -F '\t' '{printf "%-8s %-16s %s\n",$1,$2,$3}'; }
 
 lam_generate_sudoers() {
   local tmp systemctl unit command alias_admin alias_operator
