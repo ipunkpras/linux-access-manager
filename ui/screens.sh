@@ -81,12 +81,12 @@ ui_access_screen() {
         if lam_confirm "Initialize managed RBAC?"; then lam_rbac_initialize; else lam_info "Initialization cancelled."; fi
         ui_pause
         ;;
-      6) data=$(lam_rbac_health_check); printf '%s\n' "$data"; ui_pause ;;
+      6) data=$(lam_rbac_health_check || true); printf '%s\n' "$data"; ui_pause ;;
       7)
         ui_clear; ui_header
         printf '%s\n' "RBAC CONFIGURATION REPAIR"
         printf '%s\n' "This repairs only groups recorded in the ownership manifest and rebuilds the managed sudoers policy."
-        lam_confirm "Repair managed RBAC configuration?" && lam_rbac_repair || lam_info "Repair cancelled or no changes made."
+        if lam_confirm "Repair managed RBAC configuration?"; then lam_rbac_repair || lam_warn "RBAC repair reported an error."; else lam_info "Repair cancelled."; fi
         ui_pause
         ;;
       8) ui_clear; ui_header; lam_rbac_validate_manifest && lam_generate_sudoers && lam_success "Policy validated and refreshed."; ui_pause ;;
