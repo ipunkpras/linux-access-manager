@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Linux Access Manager Quickstart v2.2.5
+# Linux Access Manager Quickstart v2.2.9
 # Self-contained bootstrap: fetch, validate, install, and launch.
 set -Eeuo pipefail
 IFS=$'\n\t'

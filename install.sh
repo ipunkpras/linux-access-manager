@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Linux Access Manager installer/updater v2.2.4
+# Linux Access Manager installer/updater v2.2.9
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-APP_VERSION="2.2.4"
+APP_VERSION="2.2.9"
 APP="linux-access-manager"
 INSTALL_DIR="/opt/$APP"
 BIN_LINK="/usr/local/bin/lam"
@@ -32,6 +32,8 @@ curl --proto '=https' --tlsv1.2 -fsSL "$ARCHIVE_URL" -o "$TMP/source.tar.gz" || 
 tar -xzf "$TMP/source.tar.gz" -C "$TMP" || die "Could not extract source archive."
 SRC="$TMP/linux-access-manager-${REF}"
 [[ -f "$SRC/lam" && -d "$SRC/core" && -d "$SRC/ui" && -d "$SRC/config" ]] || die "Source tree is incomplete."
+SOURCE_VERSION="$(sed -n 's/^LAM_VERSION="\\([^"]*\\)"$/\\1/p' "$SRC/lam" | head -n 1)"
+[[ "$SOURCE_VERSION" == "$APP_VERSION" ]] || die "Source version mismatch: expected $APP_VERSION, got ${SOURCE_VERSION:-unknown}."
 for required in core/common.sh core/system.sh core/audit.sh core/user.sh core/group.sh core/rbac.sh ui/theme.sh ui/menu.sh ui/screens.sh config/roles.md; do
   [[ -f "$SRC/$required" ]] || die "Required source file missing: $required"
 done
