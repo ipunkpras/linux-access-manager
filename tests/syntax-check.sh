@@ -10,3 +10,6 @@ grep -q 'SOURCE_REF=' "$ROOT/lam-quickstart.sh" || { echo "Quickstart source pin
 grep -q -- '--purge' "$ROOT/lam-quickstart.sh" || { echo "Purge entry point missing"; failed=1; }
 if (( failed )); then exit 1; fi
 echo "All Bash syntax and lifecycle checks passed."
+
+grep -q 'ui_finder()' "$ROOT/ui/menu.sh" || { echo "Reusable finder missing"; failed=1; }
+grep -q 'REGULAR USERS' "$ROOT/ui/screens.sh" || { echo "Account finder integration missing"; failed=1; }
