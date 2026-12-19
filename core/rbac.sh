@@ -309,6 +309,7 @@ lam_rbac_repair() {
   lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; repair stopped."; return 1; }
   [[ ! -L /etc/lam && ! -L /etc/lam/rbac && ! -L "$LAM_RBAC_MANIFEST" ]] || { lam_error "RBAC metadata path must not be a symlink."; return 1; }
   [[ -r "$LAM_RBAC_MANIFEST" && "$(stat -c '%U:%G:%a' "$LAM_RBAC_MANIFEST" 2>/dev/null)" == "root:root:600" ]] || { lam_error "Cannot repair without a secure ownership manifest."; return 1; }
+  lam_rbac_manifest_structure_valid || return 1
   tmp=$(mktemp "${LAM_RBAC_MANIFEST}.tmp.XXXXXX") || return 1
   while IFS=$'\t' read -r role group description actions; do
     record=$(lam_rbac_manifest_record "$group") || { lam_error "Untracked group '$group'; refusing automatic adoption."; rm -f "$tmp"; return 1; }
