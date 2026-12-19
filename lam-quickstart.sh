@@ -35,11 +35,11 @@ say "Downloading source commit $SOURCE_REF..."
 curl --proto '=https' --tlsv1.2 -fsSL "$ARCHIVE_URL" -o "$TMP/source.tar.gz" || die "Could not download source archive."
 tar -xzf "$TMP/source.tar.gz" -C "$TMP" || die "Could not extract source archive."
 SRC="$TMP/linux-access-manager-$SOURCE_REF"
-[[ -f "$SRC/VERSION" && -f "$SRC/lam" && -d "$SRC/core" && -d "$SRC/ui" && -d "$SRC/config" && -f "$SRC/helpers/lam-service" && -f "$SRC/helpers/lam-service-admin" && -f "$SRC/helpers/lam-service-operator" && -f "$SRC/lam-purge.sh" ]] || die "Extracted source tree is incomplete."
+[[ -f "$SRC/VERSION" && -f "$SRC/lam" && -d "$SRC/core" && -d "$SRC/ui" && -d "$SRC/config" && -f "$SRC/config/rbac/roles.tsv" && -f "$SRC/helpers/lam-service" && -f "$SRC/helpers/lam-service-admin" && -f "$SRC/helpers/lam-service-operator" && -f "$SRC/lam-purge.sh" ]] || die "Extracted source tree is incomplete."
 APP_VERSION="$(tr -d '\r\n' < "$SRC/VERSION")"
 SOURCE_VERSION="$(sed -n 's/^LAM_VERSION="\([^"]*\)"$/\1/p' "$SRC/lam" | head -n 1)"
 [[ -n "$APP_VERSION" && "$SOURCE_VERSION" == "$APP_VERSION" ]] || die "Version mismatch: VERSION='$APP_VERSION', launcher='${SOURCE_VERSION:-unknown}'."
-for required in helpers/lam-service helpers/lam-service-admin helpers/lam-service-operator core/common.sh core/system.sh core/audit.sh core/user.sh core/group.sh core/rbac.sh ui/theme.sh ui/menu.sh ui/screens.sh config/roles.md README.md CHANGELOG.md lam-purge.sh; do [[ -f "$SRC/$required" ]] || die "Required source file missing: $required"; done
+for required in helpers/lam-service helpers/lam-service-admin helpers/lam-service-operator core/common.sh core/system.sh core/audit.sh core/user.sh core/group.sh core/rbac.sh ui/theme.sh ui/menu.sh ui/screens.sh config/roles.md config/rbac/roles.tsv README.md CHANGELOG.md lam-purge.sh; do [[ -f "$SRC/$required" ]] || die "Required source file missing: $required"; done
 say "Validating Bash syntax..."
 while IFS= read -r -d '' file; do bash -n "$file" || die "Syntax validation failed: $file"; done < <(find "$SRC" -type f \( -name '*.sh' -o -name lam \) -print0)
 say "Staging installation..."
