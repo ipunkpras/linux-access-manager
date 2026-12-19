@@ -4,7 +4,7 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 failed=0
 while IFS= read -r -d '' file; do
   if bash -n "$file"; then printf 'OK   %s\n' "${file#"$ROOT"/}"; else printf 'FAIL %s\n' "${file#"$ROOT"/}" >&2; failed=1; fi
-done < <(find "$ROOT" -type f \( -name '*.sh' -o -name lam \) -print0)
+done < <(find "$ROOT" -type f \( -name '*.sh' -o -name lam -o -path "$ROOT/helpers/lam-service*" \) -print0)
 [[ "$(tr -d '\r\n' < "$ROOT/VERSION")" == "$(sed -n 's/^LAM_VERSION="\([^"]*\)"$/\1/p' "$ROOT/lam" | head -n1)" ]] || { echo "Version mismatch"; failed=1; }
 grep -q 'SOURCE_REF=' "$ROOT/lam-quickstart.sh" || { echo "Quickstart source pin missing"; failed=1; }
 grep -q -- '--purge' "$ROOT/lam-quickstart.sh" || { echo "Purge entry point missing"; failed=1; }
@@ -24,5 +24,25 @@ grep -q 'inspection-only startup' "$ROOT/ui/screens.sh" || { echo "Inspection-on
 grep -q 'lam_service_select attach' "$ROOT/core/rbac.sh" || { echo "Integrated service selection missing"; failed=1; }
 grep -q 'USER DELETION REVIEW' "$ROOT/core/user.sh" || { echo "User deletion review missing"; failed=1; }
 grep -q 'ROLE ASSIGNMENT REVIEW' "$ROOT/core/rbac.sh" || { echo "Role assignment review missing"; failed=1; }
+
+[[ -f "$ROOT/config/rbac/roles.tsv" ]] || { echo "Declarative RBAC role registry missing"; failed=1; }
+awk -F '\t' 'NF>=4 && $1 !~ /^#/ {n++; if ($1 !~ /^[a-z][a-z0-9-]*$/ || $2 !~ /^[a-z_][a-z0-9_-]*[$]?$/ || $4 !~ /^(ALL|none|status|start|stop|restart|reload)(,(status|start|stop|restart|reload))*$/) bad=1} END {if (n<6 || bad) exit 1}' "$ROOT/config/rbac/roles.tsv" || { echo "RBAC role registry validation failed"; failed=1; }
+grep -q 'lam_rbac_initialize()' "$ROOT/core/rbac.sh" || { echo "RBAC initialization function missing"; failed=1; }
+grep -q 'lam_rbac_health_check()' "$ROOT/core/rbac.sh" || { echo "RBAC health check missing"; failed=1; }
+grep -q 'lam_rbac_repair()' "$ROOT/core/rbac.sh" || { echo "RBAC repair function missing"; failed=1; }
+grep -q 'managed-groups.tsv' "$ROOT/core/rbac.sh" || { echo "RBAC ownership manifest missing"; failed=1; }
+! grep -Fq '$LAM_SERVICE_ADMIN_HELPER *' "$ROOT/core/rbac.sh" || { echo "Administrator wildcard helper grant remains"; failed=1; }
+! grep -Fq '$LAM_SERVICE_OPERATOR_HELPER *' "$ROOT/core/rbac.sh" || { echo "Operator wildcard helper grant remains"; failed=1; }
+grep -q '/etc/lam/services.tsv' "$ROOT/helpers/lam-service" || { echo "Canonical service registry path missing"; failed=1; }
+grep -q 'secure_registry()' "$ROOT/helpers/lam-service" || { echo "Service registry security validation missing"; failed=1; }
+grep -q 'RBAC Initialization' "$ROOT/ui/screens.sh" || { echo "Dedicated RBAC initialization UX missing"; failed=1; }
+grep -q 'RBAC Health Check' "$ROOT/ui/screens.sh" || { echo "Dedicated RBAC health-check UX missing"; failed=1; }
+grep -q 'RBAC Configuration Repair' "$ROOT/ui/screens.sh" || { echo "Dedicated RBAC repair UX missing"; failed=1; }
+grep -q '/etc/lam/rbac/managed-groups.tsv' "$ROOT/lam-purge.sh" || { echo "Purge does not include RBAC ownership manifest"; failed=1; }
+grep -q '/etc/lam/services.tsv' "$ROOT/lam-purge.sh" || { echo "Purge does not include canonical service registry"; failed=1; }
+awk '/^[a-zA-Z_][a-zA-Z0-9_]*\\(\\) \\{$/ {name=$1; sub(/\\(\\)$/, "", name); if (seen[name]++) duplicate=1} END {if (duplicate) exit 1}' "$ROOT/core/rbac.sh" || { echo "Duplicate RBAC function definitions detected"; failed=1; }
+grep -q 'lam_rbac_metadata_paths_secure()' "$ROOT/core/rbac.sh" || { echo "RBAC metadata path security validation missing"; failed=1; }
+grep -q 'lam_rbac_adopt_existing_groups()' "$ROOT/core/rbac.sh" || { echo "Explicit existing-group adoption function missing"; failed=1; }
+grep -q 'Adopt existing role groups (upgrade)' "$ROOT/ui/screens.sh" || { echo "Upgrade adoption UX missing"; failed=1; }
 if (( failed )); then exit 1; fi
 echo "All Bash syntax and lifecycle checks passed."

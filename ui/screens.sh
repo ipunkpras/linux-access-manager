@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 
 ui_dashboard() {
-  local users groups admins operators
+  local users groups admins operators roles admin_group operator_group
   users=$(lam_count_human_users)
   groups=$(lam_count_groups)
-  admins=$(lam_count_group_members "$LAM_ADMIN_GROUP")
-  operators=$(lam_count_group_members "$LAM_OPERATOR_GROUP")
+  admin_group=$(lam_role_group super-admin || printf '%s' "$LAM_ADMIN_GROUP")
+  operator_group=$(lam_role_group operator || printf '%s' "$LAM_OPERATOR_GROUP")
+  admins=$(lam_count_group_members "$admin_group")
+  operators=$(lam_count_group_members "$operator_group")
+  roles=$(lam_rbac_roles | awk -F '\t' 'END {print NR+0}' || printf 0)
 
   printf '\n  %sOVERVIEW%s\n\n' "$UI_BOLD" "$UI_RESET"
   ui_card "TOTAL USERS" "$users"
@@ -15,7 +18,7 @@ ui_dashboard() {
   printf '\n  %sMANAGEMENT%s\n' "$UI_BOLD" "$UI_RESET"
   printf '    User lifecycle     %sCreate · Review · Edit · Delete%s\n' "$UI_MUTED" "$UI_RESET"
   printf '    Group management   %sCreate · Membership%s\n' "$UI_MUTED" "$UI_RESET"
-  printf '    Access control     %s5 default roles%s\n' "$UI_MUTED" "$UI_RESET"
+  printf '    Access control     %s%s configured roles%s\n' "$UI_MUTED" "$roles" "$UI_RESET"
   printf '    Audit              %sJSONL event history%s\n' "$UI_MUTED" "$UI_RESET"
 }
 
@@ -56,7 +59,16 @@ ui_access_screen() {
   local data
   while true; do
     ui_menu "ACCESS CONTROL" \
-      "Assign role to user" "View role groups and sudoers policy" "Discover and attach system/user services" "List attached services" "Detach a managed service" "Regenerate/validate sudoers policy" "Initialize/repair managed RBAC" || return 0
+      "Assign role to user" \
+      "View role groups and sudoers policy" \
+      "Discover and attach system/user services" \
+      "List attached services" \
+      "Detach a managed service" \
+      "RBAC Initialization" \
+      "Adopt existing role groups (upgrade)" \
+      "RBAC Health Check" \
+      "RBAC Configuration Repair" \
+      "Regenerate/validate sudoers policy" || return 0
     case "$UI_RESULT" in
       -1) return 0 ;;
       0) ui_clear; ui_header; lam_role_menu; ui_pause ;;
@@ -64,8 +76,33 @@ ui_access_screen() {
       2) ui_clear; ui_header; lam_service_attach; ui_pause ;;
       3) data=$(lam_service_list); ui_finder "ATTACHED SERVICES" "$data" 1 ;;
       4) ui_clear; ui_header; lam_service_detach; ui_pause ;;
-      5) ui_clear; ui_header; lam_generate_sudoers && lam_success "Policy validated and refreshed."; ui_pause ;;
-      6) ui_clear; ui_header; lam_ensure_role_groups && lam_generate_sudoers && lam_success "Managed role groups and sudoers policy initialized/validated."; ui_pause ;;
+      5)
+        ui_clear; ui_header
+        printf '%s\n' "RBAC INITIALIZATION REVIEW"
+        printf '%s\n' "----------------------------------------------"
+        lam_rbac_initialization_plan || lam_warn "Could not build the initialization plan; check the role registry."
+        printf '\nThis action creates only missing, unowned role groups and records their ownership. It does not migrate legacy groups or assign users.\n'
+        if lam_confirm "Initialize managed RBAC?"; then lam_rbac_initialize || lam_warn "RBAC initialization reported an error."; else lam_info "Initialization cancelled."; fi
+        ui_pause
+        ;;
+      6)
+        ui_clear; ui_header
+        printf '%s\n' "RBAC EXISTING-GROUP ADOPTION REVIEW"
+        printf '%s\n' "Existing groups with these exact LAM role names will become managed by LAM; missing role groups will be created."
+        lam_rbac_initialization_plan || lam_warn "Could not build the adoption plan; check the role registry."
+        lam_warn "Super Admin group members receive unrestricted sudo when the policy is installed. Future LAM role assignments can remove a user's membership from any managed role group."
+        if lam_confirm "Adopt existing role groups and create missing groups?"; then lam_rbac_adopt_existing_groups || lam_warn "RBAC adoption reported an error."; else lam_info "Adoption cancelled."; fi
+        ui_pause
+        ;;
+      7) data=$(lam_rbac_health_check || true); printf '%s\n' "$data"; ui_pause ;;
+      8)
+        ui_clear; ui_header
+        printf '%s\n' "RBAC CONFIGURATION REPAIR"
+        printf '%s\n' "This repairs only groups recorded in the ownership manifest and rebuilds the managed sudoers policy."
+        if lam_confirm "Repair managed RBAC configuration?"; then lam_rbac_repair || lam_warn "RBAC repair reported an error."; else lam_info "Repair cancelled."; fi
+        ui_pause
+        ;;
+      9) ui_clear; ui_header; lam_rbac_validate_manifest && lam_generate_sudoers && lam_success "Policy validated and refreshed."; ui_pause ;;
     esac
   done
 }

@@ -8,7 +8,9 @@ PURGE_BIN=/usr/local/sbin/lam-purge
 HELPER_DIR=/usr/local/libexec
 MANIFEST=/var/lib/lam/installed-files.sha256
 SUDOERS=/etc/sudoers.d/90-lam-managed
-REGISTRY=/etc/lam/user-services.tsv
+REGISTRY=/etc/lam/services.tsv
+LEGACY_REGISTRY=/etc/lam/user-services.tsv
+RBAC_MANIFEST=/etc/lam/rbac/managed-groups.tsv
 POLICY_DIR=/etc/lam/user-service-policies
 AUDIT_DIR=/var/log/lam
 DRY_RUN=0
@@ -41,7 +43,7 @@ fi
 
 # Runtime-created files are removed only when they are root-owned regular files at exact LAM paths.
 runtime_files=()
-for path in "$REGISTRY" "$SUDOERS" "$AUDIT_DIR/audit.jsonl"; do
+for path in "$REGISTRY" "$LEGACY_REGISTRY" "$RBAC_MANIFEST" "$SUDOERS" "$AUDIT_DIR/audit.jsonl"; do
   if [[ -f "$path" && ! -L "$path" && $(stat -c '%u' "$path" 2>/dev/null || echo x) == 0 ]]; then
     case "$path" in
       "$SUDOERS")
@@ -106,7 +108,7 @@ for old_dir in /opt/linux-access-manager.backup.* /opt/linux-access-manager.stag
   [[ -d "$old_dir" && ! -L "$old_dir" ]] || continue
   if [[ "$(stat -c "%u" "$old_dir" 2>/dev/null || echo x)" == 0 && -f "$old_dir/VERSION" && -f "$old_dir/lam" && -d "$old_dir/core" ]]; then rm -rf -- "$old_dir"; else say "Preserved unverified directory: $old_dir"; fi
 done
-for dir in "$HELPER_DIR" "$AUDIT_DIR" "$POLICY_DIR" /etc/lam /var/lib/lam; do
+for dir in "$HELPER_DIR" "$AUDIT_DIR" "$POLICY_DIR" /etc/lam/rbac /etc/lam /var/lib/lam; do
   [[ -d "$dir" && ! -L "$dir" ]] && rmdir -- "$dir" 2>/dev/null || true
 done
 if [[ -f "$MANIFEST" && ! -L "$MANIFEST" && $(stat -c "%u" "$MANIFEST" 2>/dev/null || echo x) == 0 ]]; then rm -f -- "$MANIFEST"; fi

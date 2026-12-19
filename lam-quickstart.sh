@@ -2,7 +2,7 @@
 # LAM Quickstart bootstrap. Source is pinned to a reviewed commit.
 set -Eeuo pipefail
 IFS=$'\n\t'
-SOURCE_REF="ba1a22cb4764f63d1cb40407a6f9a063b57bd096"
+SOURCE_REF="3521338b2b48c7283f353f6880b968b8a6a0c87d"
 REPO="ipunkpras/linux-access-manager"
 ARCHIVE_URL="https://github.com/$REPO/archive/$SOURCE_REF.tar.gz"
 INSTALL_DIR="/opt/linux-access-manager"
@@ -22,7 +22,7 @@ if [[ ${1:-} == --dry-run-purge ]]; then
   [[ -x "$PURGE_BIN" ]] || die "LAM purge utility is not installed."
   exec "$PURGE_BIN" --dry-run "$@"
 fi
-for cmd in curl tar bash find install cp mv ln chmod date sed head tr sha256sum stat awk; do command -v "$cmd" >/dev/null 2>&1 || die "Required command not found: $cmd"; done
+for cmd in curl tar bash find install cp mv ln chmod chown date sed head tr sha256sum stat awk; do command -v "$cmd" >/dev/null 2>&1 || die "Required command not found: $cmd"; done
 [[ ! -L "$INSTALL_DIR" ]] || die "$INSTALL_DIR is a symlink; inspect it before continuing."
 TMP="$(mktemp -d)"
 STAGE="${INSTALL_DIR}.staging.$$"
@@ -35,17 +35,19 @@ say "Downloading source commit $SOURCE_REF..."
 curl --proto '=https' --tlsv1.2 -fsSL "$ARCHIVE_URL" -o "$TMP/source.tar.gz" || die "Could not download source archive."
 tar -xzf "$TMP/source.tar.gz" -C "$TMP" || die "Could not extract source archive."
 SRC="$TMP/linux-access-manager-$SOURCE_REF"
-[[ -f "$SRC/VERSION" && -f "$SRC/lam" && -d "$SRC/core" && -d "$SRC/ui" && -d "$SRC/config" && -f "$SRC/helpers/lam-service" && -f "$SRC/helpers/lam-service-admin" && -f "$SRC/helpers/lam-service-operator" && -f "$SRC/lam-purge.sh" ]] || die "Extracted source tree is incomplete."
+[[ -f "$SRC/VERSION" && -f "$SRC/lam" && -d "$SRC/core" && -d "$SRC/ui" && -d "$SRC/config" && -f "$SRC/config/rbac/roles.tsv" && -f "$SRC/helpers/lam-service" && -f "$SRC/helpers/lam-service-admin" && -f "$SRC/helpers/lam-service-operator" && -f "$SRC/lam-purge.sh" ]] || die "Extracted source tree is incomplete."
 APP_VERSION="$(tr -d '\r\n' < "$SRC/VERSION")"
 SOURCE_VERSION="$(sed -n 's/^LAM_VERSION="\([^"]*\)"$/\1/p' "$SRC/lam" | head -n 1)"
 [[ -n "$APP_VERSION" && "$SOURCE_VERSION" == "$APP_VERSION" ]] || die "Version mismatch: VERSION='$APP_VERSION', launcher='${SOURCE_VERSION:-unknown}'."
-for required in helpers/lam-service helpers/lam-service-admin helpers/lam-service-operator core/common.sh core/system.sh core/audit.sh core/user.sh core/group.sh core/rbac.sh ui/theme.sh ui/menu.sh ui/screens.sh config/roles.md README.md CHANGELOG.md lam-purge.sh; do [[ -f "$SRC/$required" ]] || die "Required source file missing: $required"; done
+for required in helpers/lam-service helpers/lam-service-admin helpers/lam-service-operator core/common.sh core/system.sh core/audit.sh core/user.sh core/group.sh core/rbac.sh ui/theme.sh ui/menu.sh ui/screens.sh config/roles.md config/rbac/roles.tsv README.md CHANGELOG.md lam-purge.sh; do [[ -f "$SRC/$required" ]] || die "Required source file missing: $required"; done
 say "Validating Bash syntax..."
-while IFS= read -r -d '' file; do bash -n "$file" || die "Syntax validation failed: $file"; done < <(find "$SRC" -type f \( -name '*.sh' -o -name lam \) -print0)
+while IFS= read -r -d '' file; do bash -n "$file" || die "Syntax validation failed: $file"; done < <(find "$SRC" -type f \( -name '*.sh' -o -name lam -o -path "$SRC/helpers/lam-service*" \) -print0)
 say "Staging installation..."
 install -d -o root -g root -m 0755 "$STAGE"
 cp -a "$SRC/VERSION" "$SRC/lam" "$SRC/core" "$SRC/ui" "$SRC/config" "$SRC/helpers" "$SRC/README.md" "$SRC/CHANGELOG.md" "$STAGE/"
+chown -R root:root "$STAGE"
 chmod 0755 "$STAGE/lam"
+chmod 0644 "$STAGE/config/rbac/roles.tsv"
 install -d -o root -g root -m 0755 /usr/local/libexec /usr/local/sbin /var/lib/lam
 install -o root -g root -m 0755 "$STAGE/helpers/lam-service" /usr/local/libexec/lam-service
 install -o root -g root -m 0755 "$STAGE/helpers/lam-service-admin" /usr/local/libexec/lam-service-admin

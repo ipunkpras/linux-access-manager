@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.7.0
+- Add a validated, declarative role registry with six default roles and fixed service-action vocabulary.
+- Add root-owned RBAC ownership manifest recording managed group names, GIDs, and role identifiers.
+- Split RBAC Initialization, Health Check, Configuration Repair, and sudoers regeneration into separate explicit workflows.
+- Refuse to silently adopt pre-existing groups; add a separate, reviewable adoption workflow for upgrades without legacy role-group migration.
+- Repair only recreates groups recorded in the ownership manifest and rejects unexpected GID changes.
+- Generate exact sudoers command entries for attached service/action pairs; remove wildcard helper arguments and direct systemctl grants.
+- Make role assignment transactional across membership changes and validated sudoers candidate installation, with membership rollback on failure.
+- Harden service registry path, symlink, ownership, and mode validation; standardize registry at /etc/lam/services.tsv.
+- Document external privilege boundaries and add RBAC-specific validation checks.
+
 ## 2.6.0
 - Make application startup inspection-only; defer managed role-group migration/creation and sudoers generation until an explicit administrative action.
 - Add explicit Initialize/repair managed RBAC menu action.
