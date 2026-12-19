@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.5
+- Apply subdued Dim + Muted styling to the explanatory finder prompt hint while keeping the actionable "Find text" label prominent.
+- Because all list screens use the shared finder, the styling is consistent across account, group, service, role policy, audit, and system-information views.
+
+
 ## 2.5.4
 - Add case-insensitive finder to long read-only TUI lists: account lists, groups, service attachments/discovery, role policy, audit events, and system information.
 - Keep table headers visible and support repeated filtering or returning to the previous menu with :q.
