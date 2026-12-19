@@ -5,7 +5,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 APP_VERSION="2.2.5"
-SOURCE_REF="27de4aa30da6be95cec8f21449ad09dfac28d3d7"
+SOURCE_REF="3c3c543d8fe6460f2ca725bb6c8ae943fde3e7da"
 REPO="ipunkpras/linux-access-manager"
 ARCHIVE_URL="https://github.com/$REPO/archive/$SOURCE_REF.tar.gz"
 INSTALL_DIR="/opt/linux-access-manager"
