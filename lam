@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Linux Access Manager v2.1.0 - Native Bash TUI
+# No Gum, Node.js, Python, npm, or external UI framework required.
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+LAM_VERSION="2.1.0"
+LAM_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+export LAM_ROOT LAM_VERSION
+
+for module in \
+  "$LAM_ROOT/core/common.sh" \
+  "$LAM_ROOT/core/system.sh" \
+  "$LAM_ROOT/core/audit.sh" \
+  "$LAM_ROOT/core/user.sh" \
+  "$LAM_ROOT/core/group.sh" \
+  "$LAM_ROOT/core/rbac.sh" \
+  "$LAM_ROOT/ui/theme.sh" \
+  "$LAM_ROOT/ui/menu.sh" \
+  "$LAM_ROOT/ui/screens.sh"; do
+  [[ -r "$module" ]] || { printf 'Missing module: %s\n' "$module" >&2; exit 1; }
+  # shellcheck source=/dev/null
+  source "$module"
+done
+
+lam_cleanup() {
+  if [[ -t 0 ]]; then
+    stty sane 2>/dev/null || true
+  fi
+  printf '%s' "${UI_RESET:-}"
+}
+trap lam_cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+lam_main

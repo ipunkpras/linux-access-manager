@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+
+LAM_ADMIN_GROUP="lam-super-admins"
+LAM_RESTRICTED_GROUP="lam-admins"
+LAM_OPERATOR_GROUP="lam-operators"
+LAM_DEVELOPER_GROUP="lam-developers"
+LAM_READONLY_GROUP="lam-readonly"
+LAM_SUDOERS="/etc/sudoers.d/90-lam-managed"
+LAM_LOG_DIR="/var/log/lam"
+LAM_AUDIT_LOG="$LAM_LOG_DIR/audit.jsonl"
+
+lam_have() { command -v "$1" >/dev/null 2>&1; }
+lam_user_exists() { getent passwd "$1" >/dev/null 2>&1; }
+lam_group_exists() { getent group "$1" >/dev/null 2>&1; }
+
+lam_info()    { printf '%s◆%s %s\n' "$UI_CYAN" "$UI_RESET" "$*"; }
+lam_success() { printf '%s✔%s %s\n' "$UI_GREEN" "$UI_RESET" "$*"; }
+lam_warn()    { printf '%s!%s %s\n' "$UI_YELLOW" "$UI_RESET" "$*" >&2; }
+lam_error()   { printf '%s✖%s %s\n' "$UI_RED" "$UI_RESET" "$*" >&2; }
+
+lam_die() { lam_error "$*"; exit 1; }
+
+lam_require_root() {
+  [[ ${EUID:-$(id -u)} -eq 0 ]] || lam_die "Run with sudo/root: sudo ./lam"
+}
+
+lam_require_commands() {
+  local cmd
+  for cmd in getent id useradd usermod userdel groupadd gpasswd passwd awk grep cut date install; do
+    lam_have "$cmd" || lam_die "Required system command is missing: $cmd"
+  done
+}
+
+lam_valid_name() {
+  [[ "$1" =~ ^[a-z_][a-z0-9_-]*[$]?$ ]]
+}
+
+lam_confirm() {
+  local prompt="$1" answer
+  ui_prompt "$prompt [y/N]" answer
+  [[ "$answer" =~ ^[Yy]$ ]]
+}
+
+lam_ensure_role_groups() {
+  local group
+  for group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_DEVELOPER_GROUP" "$LAM_READONLY_GROUP"; do
+    if ! lam_group_exists "$group"; then
+      groupadd "$group" || lam_die "Unable to create managed group: $group"
+    fi
+  done
+}
+
+lam_json_escape() {
+  local value=${1-}
+  value=${value//\\/\\\\}
+  value=${value//\"/\\\"}
+  value=${value//$'\n'/\\n}
+  value=${value//$'\r'/\\r}
+  value=${value//$'\t'/\\t}
+  printf '%s' "$value"
+}
+
+lam_uid_min() {
+  local value
+  value=$(awk '$1=="UID_MIN"{print $2; exit}' /etc/login.defs 2>/dev/null || true)
+  printf '%s' "${value:-1000}"
+}
