@@ -3,7 +3,6 @@
 LAM_ADMIN_GROUP="lam-dtc-super-admins"
 LAM_RESTRICTED_GROUP="lam-dtc-admins"
 LAM_OPERATOR_GROUP="lam-dtc-operators"
-LAM_DEVELOPER_GROUP="lam-dtc-developers"
 LAM_READONLY_GROUP="lam-dtc-readonly"
 LAM_SUDOERS="/etc/sudoers.d/90-lam-managed"
 LAM_LOG_DIR="/var/log/lam"
@@ -44,7 +43,6 @@ lam_migrate_legacy_role_groups() {
     "lam-super-admins:$LAM_ADMIN_GROUP"
     "lam-admins:$LAM_RESTRICTED_GROUP"
     "lam-operators:$LAM_OPERATOR_GROUP"
-    "lam-developers:$LAM_DEVELOPER_GROUP"
     "lam-readonly:$LAM_READONLY_GROUP"
   )
   for entry in "${mappings[@]}"; do
@@ -74,12 +72,15 @@ lam_migrate_legacy_role_groups() {
 
 lam_ensure_role_groups() {
   local group
-  for group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_DEVELOPER_GROUP" "$LAM_READONLY_GROUP"; do
+  for group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_READONLY_GROUP"; do
     if ! lam_group_exists "$group"; then
       groupadd "$group" || lam_die "Unable to create managed group: $group"
     fi
   done
   lam_migrate_legacy_role_groups
+  if lam_group_exists "lam-developers" || lam_group_exists "lam-dtc-developers"; then
+    lam_warn "Developer role is no longer managed by LAM. Legacy developer group(s) and memberships are retained for manual review; no users were removed."
+  fi
 }
 
 lam_json_escape() {

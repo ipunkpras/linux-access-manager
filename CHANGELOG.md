@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.2.12
+- Remove Developer from LAM-managed RBAC roles and assignment menu.
+- Keep legacy developer groups and memberships untouched; report them for manual review rather than deleting or migrating them.
+
 ## v2.2.11
 - Rename managed RBAC groups to the `lam-dtc-*` namespace.
 - Ensure all five managed role groups during startup and generate/validate the LAM sudoers policy.

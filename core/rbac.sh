@@ -5,7 +5,6 @@ lam_role_group() {
     super-admin) printf '%s' "$LAM_ADMIN_GROUP" ;;
     administrator) printf '%s' "$LAM_RESTRICTED_GROUP" ;;
     operator) printf '%s' "$LAM_OPERATOR_GROUP" ;;
-    developer) printf '%s' "$LAM_DEVELOPER_GROUP" ;;
     readonly) printf '%s' "$LAM_READONLY_GROUP" ;;
     *) return 1 ;;
   esac
@@ -13,7 +12,7 @@ lam_role_group() {
 
 lam_remove_managed_roles() {
   local username="$1" group
-  for group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_DEVELOPER_GROUP" "$LAM_READONLY_GROUP"; do
+  for group in "$LAM_ADMIN_GROUP" "$LAM_RESTRICTED_GROUP" "$LAM_OPERATOR_GROUP" "$LAM_READONLY_GROUP"; do
     if id -nG "$username" 2>/dev/null | tr ' ' '\n' | grep -Fxq "$group"; then
       gpasswd -d "$username" "$group" >/dev/null || return 1
     fi
@@ -36,7 +35,7 @@ lam_generate_sudoers() {
       printf '\nCmnd_Alias LAM_OPERATOR_CMDS = %s status nginx, %s restart nginx\n' "$systemctl" "$systemctl"
       printf '%%%s ALL=(root) LAM_OPERATOR_CMDS\n' "$LAM_OPERATOR_GROUP"
     fi
-    printf '\n# Developer and Read Only roles receive no sudo grant from LAM.\n'
+    printf '\n# Read Only role receives no sudo grant from LAM.\n'
   } > "$tmp"
 
   chmod 0440 "$tmp"
@@ -88,7 +87,6 @@ lam_assign_role() {
   lam_audit "ROLE_ASSIGNMENT" "$username" "SUCCESS" "role=$role group=$group"
   lam_success "Role '$role' assigned to '$username'. User must start a new login session."
   case "$role" in
-    developer) lam_warn "Developer group membership alone does not grant application-directory access. Configure per-application ownership/ACL separately." ;;
     readonly) lam_warn "Read Only means no sudo grant from LAM. It does not make the filesystem globally read-only." ;;
     administrator|operator) lam_warn "Restricted sudo is limited to explicit commands in the generated policy. Review command paths and services for this host." ;;
   esac
@@ -110,15 +108,13 @@ lam_role_menu() {
     "Super Admin - unrestricted sudo" \
     "Administrator - restricted service commands" \
     "Operator - selected service operations" \
-    "Developer - no sudo; application access configured separately" \
     "Read Only - no sudo grant from LAM" || return
   choice=$UI_RESULT
   case "$choice" in
     0) role=super-admin ;;
     1) role=administrator ;;
     2) role=operator ;;
-    3) role=developer ;;
-    4) role=readonly ;;
+    3) role=readonly ;;
     *) return 1 ;;
   esac
   printf '\nSelected role: %s\n' "$role"
