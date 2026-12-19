@@ -21,7 +21,7 @@ To add a role, add a unique row to the registry and rerun RBAC Initialization on
 
 Initialization creates only missing role groups and writes `/etc/lam/rbac/managed-groups.tsv` with group name, GID, and role. It refuses to adopt pre-existing groups that are not recorded in the manifest. It does not migrate legacy groups or assign users. The manifest is root-owned mode 0600.
 
-Repair recreates only missing groups already recorded in the manifest. It refuses untracked groups and unexpected GID changes, preserves memberships, and regenerates the managed sudoers policy. Legacy groups are left untouched for manual review.
+Repair recreates only missing groups already recorded in the manifest. It refuses untracked groups and unexpected GID changes, preserves memberships for groups that still exist, and regenerates the managed sudoers policy. Legacy groups are left untouched for manual review.
 
 ## Service authorization
 
