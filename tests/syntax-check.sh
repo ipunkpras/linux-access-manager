@@ -52,3 +52,4 @@ grep -q 'Mutations disabled' "$ROOT/ui/theme.sh" || { echo "Read-only UI indicat
 
 if (( failed )); then exit 1; fi
 echo "All Bash syntax and lifecycle checks passed."
+grep -q 'LAM_READONLY.*!= 1' "$ROOT/core/user.sh" || { echo "Read-only review audit-write guard missing" >&2; failed=1; }
