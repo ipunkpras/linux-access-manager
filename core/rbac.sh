@@ -266,14 +266,16 @@ lam_rbac_repair() {
     record=$(lam_rbac_manifest_record "$group") || { lam_error "Untracked group '$group'; refusing automatic adoption."; rm -f "$tmp"; return 1; }
     IFS=$'\t' read -r old_gid old_role <<< "$record"
     [[ "$old_role" == "$role" ]] || { lam_error "Role ownership mismatch for '$group'."; rm -f "$tmp"; return 1; }
-    if ! getent group "$group" >/dev/null 2>&1; then
+    if getent group "$group" >/dev/null 2>&1; then
+      gid=$(getent group "$group" | cut -d: -f3)
+      if [[ -n "$old_gid" && "$gid" != "$old_gid" ]]; then
+        lam_error "Group '$group' exists with a GID that differs from its ownership manifest; refusing to adopt it."
+        rm -f "$tmp"; return 1
+      fi
+    else
       groupadd "$group" || { rm -f "$tmp"; return 1; }
+      gid=$(getent group "$group" | cut -d: -f3)
       lam_audit "RBAC_GROUP_REPAIR" "$group" "SUCCESS" "recreated missing managed group"
-    fi
-    gid=$(getent group "$group" | cut -d: -f3)
-    if [[ "$gid" != "$old_gid" && -n "$old_gid" ]] && [[ "$old_gid" != "$(getent group "$group" | cut -d: -f3)" ]]; then
-      lam_error "Group '$group' exists with a GID that differs from its ownership manifest; refusing to adopt it."
-      rm -f "$tmp"; return 1
     fi
     printf '%s\t%s\t%s\n' "$group" "$gid" "$role" >> "$tmp"
   done < <(lam_rbac_roles)
