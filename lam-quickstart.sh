@@ -5,7 +5,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 APP_VERSION="2.2.5"
-SOURCE_REF="3c3c543d8fe6460f2ca725bb6c8ae943fde3e7da"
+SOURCE_REF="a8d5861b0508165ac8769d64c5dd32def392d61b"
 REPO="ipunkpras/linux-access-manager"
 ARCHIVE_URL="https://github.com/$REPO/archive/$SOURCE_REF.tar.gz"
 INSTALL_DIR="/opt/linux-access-manager"
@@ -36,6 +36,8 @@ tar -xzf "$TMP/source.tar.gz" -C "$TMP" || die "Could not extract source archive
 
 SRC="$TMP/linux-access-manager-$SOURCE_REF"
 [[ -f "$SRC/lam" && -d "$SRC/core" && -d "$SRC/ui" && -d "$SRC/config" ]] || die "Extracted source tree is incomplete."
+SOURCE_VERSION="$(sed -n 's/^LAM_VERSION="\([^"]*\)"$/\1/p' "$SRC/lam" | head -n 1)"
+[[ "$SOURCE_VERSION" == "$APP_VERSION" ]] || die "Source version mismatch: expected $APP_VERSION, got \${SOURCE_VERSION:-unknown}."
 for required in core/common.sh core/system.sh core/audit.sh core/user.sh core/group.sh core/rbac.sh ui/theme.sh ui/menu.sh ui/screens.sh config/roles.md README.md CHANGELOG.md; do
   [[ -f "$SRC/$required" ]] || die "Required source file missing: $required"
 done
