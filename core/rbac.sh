@@ -35,8 +35,11 @@ lam_service_attach() {
   output+=$'\n'
   output+=$("$LAM_SERVICE_HELPER" discover-user) || true
   [[ -n "${output//$'\n'/}" ]] || { lam_warn "No running system or user services found."; return 1; }
-  printf '%s\n' "SCOPE / OWNER / UNIT / ACTIVE / SUB / DESCRIPTION"
-  printf '%s\n' "$output" | awk -F '\t' 'NF>=6 {printf "%-8s %-16s %-38s %-10s %-10s %s\n",$1,$2,$3,$4,$5,$6}'
+  local display
+  display=$(printf '%s\n' "$output" | awk -F '\t' 'NF>=6 {printf "%-8s %-16s %-38s %-10s %-10s %s\n",$1,$2,$3,$4,$5,$6}')
+  ui_finder "DISCOVERED RUNNING SERVICES" "SCOPE / OWNER / UNIT / ACTIVE / SUB / DESCRIPTION
+--------------------------------------------------------------------------------------------------------------
+$display" 2
   ui_prompt "Scope (system/user)" scope || return 0
   [[ "$scope" == system || "$scope" == user ]] || { lam_warn "Invalid scope."; return 1; }
   if [[ "$scope" == system ]]; then owner=SYSTEM; else ui_prompt "Owner username" owner || return 0; fi
