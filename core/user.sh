@@ -121,20 +121,49 @@ lam_review_user() {
   printf '  Home Directory : %s\n' "$home"
   printf '  Login Shell    : %s\n' "$shell"
 
-  printf '\n%s\n' "ACCOUNT STATUS"
-  case "$password_state" in
-    L) printf '  Password       : LOCKED (password authentication disabled)\n';;
-    NP) printf '  Password       : NO PASSWORD SET\n';;
-    P) printf '  Password       : SET\n';;
-    *) printf '  Password       : UNKNOWN (%s)\n' "${password_state:-unavailable}";;
-  esac
-  if [[ "$shell" == */nologin || "$shell" == */false ]]; then
-    printf '  Login Shell    : NON-INTERACTIVE\n'
+  local account_expiry expiry_state expiry_epoch today_epoch shell_state key_count sshd_pam sshd_pubkey sshd_password
+  account_expiry=$(LC_ALL=C chage -l "$username" 2>/dev/null | sed -n 's/^Account expires[[:space:]]*:[[:space:]]*//p' | head -n1)
+  expiry_state="UNKNOWN"
+  if [[ "$account_expiry" =~ ^never$ ]]; then
+    expiry_state="NEVER"
+  elif [[ -n "$account_expiry" ]] && expiry_epoch=$(date -d "$account_expiry" +%s 2>/dev/null) && today_epoch=$(date -d today +%s); then
+    if (( expiry_epoch < today_epoch )); then expiry_state="EXPIRED"; else expiry_state="ACTIVE"; fi
   fi
-  if [[ -n "$chage_output" ]]; then
-    while IFS= read -r line; do printf '  %s\n' "$line"; done <<< "$chage_output"
-  fi
+  if [[ "$shell" == */nologin || "$shell" == */false ]]; then shell_state="NON-INTERACTIVE"; else shell_state="INTERACTIVE"; fi
 
+  printf '\n%s\n' "ACCOUNT STATUS"
+  case "$expiry_state" in
+    EXPIRED) printf '  Account        : DISABLED (account expired)\n' ;;
+    ACTIVE|NEVER) printf '  Account        : ACTIVE\n' ;;
+    *) printf '  Account        : UNKNOWN (could not determine expiry)\n' ;;
+  esac
+  case "$password_state" in
+    L) printf '  Password       : LOCKED (password authentication disabled)\n' ;;
+    NP) printf '  Password       : NO PASSWORD SET\n' ;;
+    P) printf '  Password       : SET\n' ;;
+    *) printf '  Password       : UNKNOWN (%s)\n' "${password_state:-unavailable}" ;;
+  esac
+  printf '  Account Expiry : %s\n' "${account_expiry:-unknown}"
+  printf '  Login Shell    : %s\n' "$shell_state"
+  if [[ -n "$chage_output" ]]; then while IFS= read -r line; do printf '  %s\n' "$line"; done <<< "$chage_output"; fi
+
+  printf '\n%s\n' "SSH ACCESS INDICATORS"
+  if [[ "$expiry_state" == EXPIRED || "$shell_state" == NON-INTERACTIVE ]]; then
+    printf '  Account Gate   : EXPIRED or non-interactive shell; SSH login is blocked/restricted by account policy\n'
+  elif [[ "$expiry_state" == ACTIVE || "$expiry_state" == NEVER ]]; then
+    printf '  Account Gate   : NOT EXPIRED; effective SSH access still depends on sshd/PAM policy\n'
+  else printf '  Account Gate   : UNKNOWN\n'; fi
+  key_count=0
+  if [[ -n "$home" && -d "$home/.ssh" ]]; then key_count=$(find "$home/.ssh" -maxdepth 1 -type f -name 'authorized_keys*' -readable -exec cat {} + 2>/dev/null | awk 'NF && $1 !~ /^#/ {n++} END {print n+0}'); fi
+  printf '  Authorized Keys: %s readable key(s) detected\n' "$key_count"
+  if lam_have sshd; then
+    sshd_pam=$(sshd -T 2>/dev/null | awk '$1=="usepam"{print $2;exit}')
+    sshd_pubkey=$(sshd -T 2>/dev/null | awk '$1=="pubkeyauthentication"{print $2;exit}')
+    sshd_password=$(sshd -T 2>/dev/null | awk '$1=="passwordauthentication"{print $2;exit}')
+    printf '  sshd UsePAM    : %s\n' "${sshd_pam:-unknown}"
+    printf '  Pubkey Auth    : %s\n' "${sshd_pubkey:-unknown}"
+    printf '  Password Auth  : %s\n' "${sshd_password:-unknown}"
+  else printf '  sshd Config    : unavailable\n'; fi
   printf '\n%s\n' "GROUP MEMBERSHIP"
   printf '  [PRIMARY] %s\n' "$(getent group "$gid" | cut -d: -f1)"
   for group in "${group_array[@]}"; do
@@ -167,7 +196,7 @@ lam_review_user() {
     esac
   done
   if [[ "$password_state" == L ]]; then
-    printf '  [INFO] Password is locked; SSH keys or other authentication methods may still work.\n'
+    printf '  [INFO] Password hash is locked; this alone does not guarantee SSH-key access is blocked.\n'
   elif [[ "$password_state" == NP ]]; then
     printf '  [WARN] No password is set.\n'
     ((findings+=1))
@@ -232,8 +261,10 @@ lam_edit_user() {
     "Change full name/comment" \
     "Change login shell" \
     "Change password" \
-    "Lock account" \
-    "Unlock account" || return
+    "Lock password" \
+    "Unlock password" \
+    "Disable account (expire immediately)" \
+    "Enable account (set expiry)" || return
   choice=$UI_RESULT
   case "$choice" in
     0)
@@ -246,8 +277,40 @@ lam_edit_user() {
       usermod -s "$value" "$username" && { lam_audit "USER_EDIT_SHELL" "$username"; lam_success "Shell updated."; }
       ;;
     2) passwd "$username" && lam_audit "USER_PASSWORD_CHANGE" "$username" ;;
-    3) passwd -l "$username" && { lam_audit "USER_LOCK" "$username"; lam_success "Account locked."; } ;;
-    4) passwd -u "$username" && { lam_audit "USER_UNLOCK" "$username"; lam_success "Account unlocked."; } ;;
+    3)
+      if passwd -l "$username"; then
+        lam_audit "USER_PASSWORD_LOCK" "$username" "SUCCESS"
+        lam_success "Password locked. SSH public-key access may still be possible."
+      else lam_audit "USER_PASSWORD_LOCK" "$username" "FAILED"; lam_error "Could not lock password."; fi
+      ;;
+    4)
+      if passwd -u "$username"; then
+        lam_audit "USER_PASSWORD_UNLOCK" "$username" "SUCCESS"
+        lam_success "Password unlocked. Account expiry is unchanged."
+      else lam_audit "USER_PASSWORD_UNLOCK" "$username" "FAILED"; lam_error "Could not unlock password."; fi
+      ;;
+    5)
+      lam_confirm "Disable '$username' by expiring the account immediately? Password hash and shell are not modified." || return 0
+      if usermod --expiredate 1 "$username"; then
+        lam_audit "USER_ACCOUNT_DISABLE" "$username" "SUCCESS"
+        lam_success "Account expiry set to the past. Verify effective SSH/PAM policy."
+      else lam_audit "USER_ACCOUNT_DISABLE" "$username" "FAILED"; lam_error "Could not disable account."; fi
+      ;;
+    6)
+      ui_prompt "Expiry date YYYY-MM-DD or 'never'" value || return 0
+      if [[ "$value" == "never" ]]; then
+        lam_confirm "Set account expiry to never?" || return 0
+        if usermod --expiredate "" "$username"; then
+          lam_audit "USER_ACCOUNT_ENABLE" "$username" "SUCCESS" "expiry=never"
+          lam_success "Account expiry cleared. Password lock state was not changed."
+        else lam_audit "USER_ACCOUNT_ENABLE" "$username" "FAILED"; lam_error "Could not update account expiry."; fi
+      elif [[ "$value" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && date -d "$value" >/dev/null 2>&1; then
+        if usermod --expiredate "$value" "$username"; then
+          lam_audit "USER_ACCOUNT_ENABLE" "$username" "SUCCESS" "expiry=$value"
+          lam_success "Account expiry updated. Password lock state was not changed."
+        else lam_audit "USER_ACCOUNT_ENABLE" "$username" "FAILED"; lam_error "Could not update account expiry."; fi
+      else lam_warn "Invalid expiry date. Use YYYY-MM-DD or never."; return 1; fi
+      ;;
   esac
 }
 

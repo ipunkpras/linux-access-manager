@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.5.2
+- Expand User Review with account-expiry, password-lock, shell, SSH-key, and effective sshd authentication indicators.
+- Separate Lock/Unlock Password from Disable/Enable Account actions.
+- Disable Account sets account expiry without changing password hash or shell; Enable Account requires an explicit expiry date or never.
+
+
 ## v2.5.1
 - Fix stale user-service helper variable references in sudoers generation that prevented LAM startup.
 
