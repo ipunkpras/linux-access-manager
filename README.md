@@ -48,7 +48,7 @@ LAM-managed roles are not a complete OS security boundary. Review other sudoers 
 
 Test in a disposable VM or snapshot before production use. Cross-distribution integration testing is not yet complete.
 
-Startup is inspection-only: launching LAM does not create/migrate managed groups or regenerate sudoers. RBAC Initialization creates only missing, unowned role groups and records their GIDs; pre-existing groups are never silently adopted. Health Check reports drift and common external privileged groups. Repair recreates only groups recorded in the ownership manifest and refuses untracked groups or unexpected GID changes. Legacy group migration is intentionally manual.
+Startup is inspection-only: launching LAM does not create/migrate managed groups or regenerate sudoers. RBAC Initialization creates only missing, unowned role groups and records their GIDs; pre-existing groups are never silently adopted. For upgrades, use the explicit Adopt Existing Role Groups action after reviewing memberships (Super Admin members receive unrestricted sudo). Health Check reports drift and common external privileged groups. Repair recreates only groups recorded in the ownership manifest and refuses untracked groups or unexpected GID changes. Legacy group migration is intentionally manual.
 
 Role definitions are loaded from `config/rbac/roles.tsv`. The generated sudoers policy uses exact service-wrapper invocations for attached service/action pairs rather than wildcard helper arguments or direct unrestricted `systemctl` rules. Custom role definitions are privileged configuration changes and must be reviewed before deployment.
 
