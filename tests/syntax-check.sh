@@ -60,7 +60,8 @@ grep -q 'ACCESS CONTROL · READ-ONLY' "$ROOT/ui/screens.sh" || { echo "Read-only
 grep -q 'Mutations disabled' "$ROOT/ui/theme.sh" || { echo "Read-only UI indicator missing" >&2; failed=1; }
 
 grep -q 'read_registry()' "$ROOT/helpers/lam-service" || { echo "Read-only registry reader missing" >&2; failed=1; }
-grep -q '^list)$' "$ROOT/helpers/lam-service" && ! sed -n '/^list)$/,/^;;/p' "$ROOT/helpers/lam-service" | grep -q 'secure_registry' || { echo "Attached-service list must not initialize registry" >&2; failed=1; }
+grep -q '^list)$' "$ROOT/helpers/lam-service" || { echo "Attached-service list action missing" >&2; failed=1; }
+if sed -n '/^list)$/,/^;;/p' "$ROOT/helpers/lam-service" | grep -q 'secure_registry'; then echo "Attached-service list must not initialize registry" >&2; failed=1; fi
 grep -q 'lam_rbac_repair_rollback()' "$ROOT/core/rbac.sh" || { echo "RBAC repair rollback helper missing" >&2; failed=1; }
 grep -q 'RBAC repair was rolled back' "$ROOT/core/rbac.sh" || { echo "RBAC repair rollback status missing" >&2; failed=1; }
 awk '/^lam_rbac_repair[(][)]/ {inside=1} inside && index($0, "mv -f -- \"$tmp\" \"$LAM_RBAC_MANIFEST\"") {manifest=NR} inside && index($0, "candidate=$(lam_rbac_build_sudoers_candidate)") {candidate=NR} inside && /^lam_service_discover[(][)]/ {inside=0} END {exit !(manifest && candidate && manifest < candidate)}' "$ROOT/core/rbac.sh" || { echo "RBAC repair must install manifest before sudoers generation" >&2; failed=1; }
