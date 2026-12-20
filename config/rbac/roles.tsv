@@ -4,5 +4,3 @@ super-admin	lam-dtc-super-admins	Unrestricted sudo	ALL
 administrator	lam-dtc-admins	Managed service lifecycle	start,stop,restart,reload
 operator	lam-dtc-operators	Managed service status and restart	status,restart
 readonly	lam-dtc-readonly	No LAM sudo grants	none
-auditor	lam-dtc-auditors	Read-only access with no LAM sudo grants	none
-backup-operator	lam-dtc-backup-operators	Backup service status and restart	status,restart
