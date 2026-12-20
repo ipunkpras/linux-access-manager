@@ -353,8 +353,8 @@ lam_rbac_health_check() {
   if [[ -f "$LAM_SUDOERS" && ! -L "$LAM_SUDOERS" ]] &&
      [[ "$(stat -c '%U:%G:%a' "$LAM_SUDOERS" 2>/dev/null)" == "root:root:440" ]] &&
      visudo -cf "$LAM_SUDOERS" >/dev/null 2>&1; then
-    printf '[ OK ] Managed sudoers is root-owned, mode 0440 and valid.\\n'
-  else printf '[FAIL] Managed sudoers is missing or has unsafe ownership, mode, or syntax.\\n'; status=1; fi
+    printf '[ OK ] Managed sudoers is root-owned, mode 0440 and valid.\n'
+  else printf '[FAIL] Managed sudoers is missing or has unsafe ownership, mode, or syntax.\n'; status=1; fi
   if [[ -e /etc/lam/services.tsv ]]; then
     if [[ -f /etc/lam/services.tsv && ! -L /etc/lam/services.tsv && "$(stat -c '%U:%G:%a' /etc/lam/services.tsv 2>/dev/null)" == "root:root:600" ]]; then
       printf '[ OK ] Service registry is root-owned mode 0600.\n'
@@ -451,13 +451,13 @@ lam_rbac_repair() {
   fi
 
   tmp=$(mktemp "${LAM_RBAC_MANIFEST}.tmp.XXXXXX") || { rm -f -- "$backup_manifest" "$backup_sudoers"; return 1; }
-  while IFS=$'\\t' read -r role group description actions; do
+  while IFS=$'\t' read -r role group description actions; do
     record=$(lam_rbac_manifest_record "$group") || {
       lam_error "Untracked group '$group'; refusing automatic adoption."
       rm -f -- "$tmp" "$backup_manifest" "$backup_sudoers"
       return 1
     }
-    IFS=$'\\t' read -r old_gid old_role <<< "$record"
+    IFS=$'\t' read -r old_gid old_role <<< "$record"
     [[ "$old_role" == "$role" ]] || {
       lam_error "Role ownership mismatch for '$group'."
       rm -f -- "$tmp" "$backup_manifest" "$backup_sudoers"
@@ -489,7 +489,7 @@ lam_rbac_repair() {
         return 1
       fi
     fi
-    printf '%s\\t%s\\t%s\\n' "$group" "$gid" "$role" >> "$tmp" || {
+    printf '%s\t%s\t%s\n' "$group" "$gid" "$role" >> "$tmp" || {
       rm -f -- "$tmp"
       lam_rbac_repair_rollback "$backup_manifest" "$backup_sudoers" "$had_sudoers" "${created[@]}" || true
       rm -f -- "$backup_manifest" "$backup_sudoers"
@@ -679,7 +679,7 @@ lam_role_menu() {
 \t' read -r managed_group gid role; do
       case "$role" in
         auditor|backup-operator)
-          printf '[WARN] Retired role group remains: %s (%s, GID %s); no longer grants LAM privileges. Review memberships and remove manually if unused.\\n' "$managed_group" "$role" "$gid"
+          printf '[WARN] Retired role group remains: %s (%s, GID %s); no longer grants LAM privileges. Review memberships and remove manually if unused.\n' "$managed_group" "$role" "$gid"
           ;;
       esac
     done < "$LAM_RBAC_MANIFEST"
