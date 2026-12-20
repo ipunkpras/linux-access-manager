@@ -685,14 +685,6 @@ lam_role_menu() {
   lam_confirm "Apply role '$role' to '$username'?" || { lam_info "Role assignment cancelled."; return 0; }
   lam_assign_role "$username" "$role"
 }
-\t' read -r managed_group gid role; do
-      case "$role" in
-        auditor|backup-operator)
-          printf '[WARN] Retired role group remains: %s (%s, GID %s); no longer grants LAM privileges. Review memberships and remove manually if unused.\n' "$managed_group" "$role" "$gid"
-          ;;
-      esac
-    done < "$LAM_RBAC_MANIFEST"
-  fi
   if [[ -e "$LAM_SUDOERS" && ! -L "$LAM_SUDOERS" ]] &&
      [[ "$(stat -c '%U:%G:%a' "$LAM_SUDOERS" 2>/dev/null)" == "root:root:440" ]] &&
      visudo -cf "$LAM_SUDOERS" >/dev/null 2>&1; then
