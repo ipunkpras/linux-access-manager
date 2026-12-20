@@ -59,6 +59,17 @@ grep -q -- '--readonly' "$ROOT/lam" || { echo "Read-only CLI mode missing" >&2; 
 grep -q 'ACCESS CONTROL · READ-ONLY' "$ROOT/ui/screens.sh" || { echo "Read-only access menu missing" >&2; failed=1; }
 grep -q 'Mutations disabled' "$ROOT/ui/theme.sh" || { echo "Read-only UI indicator missing" >&2; failed=1; }
 
+grep -q 'read_registry()' "$ROOT/helpers/lam-service" || { echo "Read-only registry reader missing" >&2; failed=1; }
+awk '/^list\\)/ {in_list=1} in_list && /secure_registry/ {bad=1} in_list && /^;;/ {in_list=0} END {if (bad || !in_list && !bad) exit bad}' "$ROOT/helpers/lam-service" || { echo "Attached-service list must not initialize registry" >&2; failed=1; }
+grep -q 'lam_rbac_repair_rollback()' "$ROOT/core/rbac.sh" || { echo "RBAC repair rollback helper missing" >&2; failed=1; }
+grep -q 'RBAC repair was rolled back' "$ROOT/core/rbac.sh" || { echo "RBAC repair rollback status missing" >&2; failed=1; }
+grep -q 'Install the candidate manifest first' "$ROOT/core/rbac.sh" || { echo "RBAC repair manifest-first transaction missing" >&2; failed=1; }
+grep -q '^administrator[[:space:]].*[[:space:]]status,start,stop,restart,reload
+echo "All Bash syntax and lifecycle checks passed."
+
+ "$ROOT/config/rbac/roles.tsv" || { echo "Administrator status permission missing" >&2; failed=1; }
+grep -q 'LAM_READONLY.*!= 1' "$ROOT/core/user.sh" || { echo "Read-only review audit-write guard missing" >&2; failed=1; }
+
 if (( failed )); then exit 1; fi
 echo "All Bash syntax and lifecycle checks passed."
-grep -q 'LAM_READONLY.*!= 1' "$ROOT/core/user.sh" || { echo "Read-only review audit-write guard missing" >&2; failed=1; }
+
