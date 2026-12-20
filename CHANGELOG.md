@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.3
+- Retire the Auditor and Backup Operator roles from the default role registry.
+- Preserve compatibility with existing ownership-manifest entries for retired roles so upgrades and sudoers regeneration remain safe.
+- Exclude retired roles from new initialization/adoption and generated LAM sudoers grants.
+- Warn about retired Linux groups during RBAC Health Check; preserve groups and memberships for explicit administrator review.
+- Add regression checks for the four-role registry and retired-role manifest compatibility.
+
+
 ## 2.7.2
 - Allow RBAC initialization and adoption when no services are attached; an empty service registry is a valid state.
 - Bind generated sudoers role grants to numeric GIDs from the validated ownership manifest instead of NSS-resolved group names.
