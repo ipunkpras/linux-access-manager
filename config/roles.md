@@ -5,7 +5,7 @@ Role definitions are loaded from `config/rbac/roles.tsv`. The file is a root-own
 | Role | Managed group | Default LAM service permissions |
 |---|---|---|
 | Super Admin | `lam-dtc-super-admins` | Unrestricted sudo |
-| Administrator | `lam-dtc-admins` | Start/stop/restart/reload attached services |
+| Administrator | `lam-dtc-admins` | Status/start/stop/restart/reload attached services |
 | Operator | `lam-dtc-operators` | Status/restart attached services |
 | Read Only | `lam-dtc-readonly` | No sudo grant from LAM |
 
