@@ -342,6 +342,15 @@ lam_rbac_health_check() {
     printf '[ OK ] Ownership manifest is root-owned mode 0600.\n'
     lam_rbac_manifest_structure_valid || status=1
   else printf '[FAIL] Ownership manifest is missing or has unsafe permissions.\n'; status=1; fi
+  if [[ -r "$LAM_RBAC_MANIFEST" && ! -L "$LAM_RBAC_MANIFEST" ]]; then
+    while IFS=$'\t' read -r managed_group gid managed_role; do
+      case "$managed_role" in
+        auditor|backup-operator)
+          printf '[WARN] Retired role group remains: %s (%s, GID %s); no longer grants LAM privileges. Review memberships and remove manually if unused.\n' "$managed_group" "$managed_role" "$gid"
+          ;;
+      esac
+    done < "$LAM_RBAC_MANIFEST"
+  fi
   while IFS=$'\t' read -r role group description actions; do
     gid=$(getent group "$group" | cut -d: -f3)
     record=$(lam_rbac_manifest_record "$group" 2>/dev/null || true)
