@@ -7,7 +7,7 @@ LAM is a local policy-management layer built on Linux groups and sudoers. It is 
 Default roles are declared in `config/rbac/roles.tsv`:
 
 - Super Admin: unrestricted sudo.
-- Administrator: start/stop/restart/reload for services explicitly attached to LAM.
+- Administrator: status/start/stop/restart/reload for services explicitly attached to LAM.
 - Operator: status/restart for services explicitly attached to LAM.
 - Read Only: no sudo grant from LAM.
 
