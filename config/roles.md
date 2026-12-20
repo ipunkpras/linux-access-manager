@@ -8,8 +8,6 @@ Role definitions are loaded from `config/rbac/roles.tsv`. The file is a root-own
 | Administrator | `lam-dtc-admins` | Start/stop/restart/reload attached services |
 | Operator | `lam-dtc-operators` | Status/restart attached services |
 | Read Only | `lam-dtc-readonly` | No sudo grant from LAM |
-| Auditor | `lam-dtc-auditors` | No sudo grant from LAM |
-| Backup Operator | `lam-dtc-backup-operators` | Status/restart attached services |
 
 ## Retired roles\n\nThe `auditor` and `backup-operator` roles are no longer available in the default registry. Existing ownership-manifest records for these roles remain recognized during upgrade so RBAC validation and sudoers regeneration can complete safely. They are excluded from new initialization/adoption and receive no LAM sudoers grants. Existing Linux groups and memberships are deliberately preserved; Health Check warns about these retired groups. Review them and remove the groups manually only after confirming they are unused. RBAC Configuration Repair rewrites the manifest using active roles only, but does not delete retired Linux groups.\n\n## Config-driven role definitions
 
