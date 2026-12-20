@@ -1,6 +1,6 @@
 # role<TAB>group<TAB>description<TAB>service_actions
 # Keep action values comma-separated and limited to status,start,stop,restart,reload.
 super-admin	lam-dtc-super-admins	Unrestricted sudo	ALL
-administrator	lam-dtc-admins	Managed service lifecycle	start,stop,restart,reload
+administrator	lam-dtc-admins	Managed service status and lifecycle	status,start,stop,restart,reload
 operator	lam-dtc-operators	Managed service status and restart	status,restart
 readonly	lam-dtc-readonly	No LAM sudo grants	none
