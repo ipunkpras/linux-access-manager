@@ -9,8 +9,7 @@ Default roles are declared in `config/rbac/roles.tsv`:
 - Super Admin: unrestricted sudo.
 - Administrator: start/stop/restart/reload for services explicitly attached to LAM.
 - Operator: status/restart for services explicitly attached to LAM.
-- Read Only and Auditor: no sudo grant from LAM.
-- Backup Operator: status/restart for services explicitly attached to LAM.
+- Read Only: no sudo grant from LAM.
 
 The registry accepts only a fixed role/group identifier syntax and the fixed service action vocabulary. It does not accept arbitrary command strings. Custom roles are configuration changes and must be reviewed as privileged policy changes.
 
