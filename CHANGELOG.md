@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.7.4
+- Make RBAC Repair transactional: install the candidate ownership manifest before sudoers generation and restore prior manifest/sudoers plus remove groups created by a failed repair.
+- Make attached-service listing read-only; an absent registry is treated as empty without creating /etc/lam or services.tsv.
+- Add the `status` action to the Administrator role.
+- Fix RBAC Health Check sudoers validation syntax.
+- Correct README line-break formatting and restore the missing 2.7.1 changelog entry.
+
+
 ## 2.7.3
 - Retire the Auditor and Backup Operator roles from the default role registry.
 - Preserve compatibility with existing ownership-manifest entries for retired roles so upgrades and sudoers regeneration remain safe.
@@ -14,6 +22,11 @@
 - Require a valid ownership manifest before generating sudoers and install the adoption manifest before candidate generation.
 - Add regression assertions for empty-registry handling and numeric-GID sudoers output.
 
+
+## 2.7.1
+- Fix startup dashboard handling when managed role groups do not yet exist.
+- Add explicit read-only inspection mode and restrict mutation actions in the TUI.
+- Add regression checks for fresh-host startup and read-only menu behavior.
 
 ## 2.7.0
 - Add a validated, declarative role registry with six default roles and fixed service-action vocabulary.
