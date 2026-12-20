@@ -26,7 +26,7 @@ grep -q 'USER DELETION REVIEW' "$ROOT/core/user.sh" || { echo "User deletion rev
 grep -q 'ROLE ASSIGNMENT REVIEW' "$ROOT/core/rbac.sh" || { echo "Role assignment review missing"; failed=1; }
 
 [[ -f "$ROOT/config/rbac/roles.tsv" ]] || { echo "Declarative RBAC role registry missing"; failed=1; }
-awk -F '\t' 'NF>=4 && $1 !~ /^#/ {n++; if ($1 !~ /^[a-z][a-z0-9-]*$/ || $2 !~ /^[a-z_][a-z0-9_-]*[$]?$/ || $4 !~ /^(ALL|none|status|start|stop|restart|reload)(,(status|start|stop|restart|reload))*$/) bad=1} END {if (n<6 || bad) exit 1}' "$ROOT/config/rbac/roles.tsv" || { echo "RBAC role registry validation failed"; failed=1; }
+awk -F '\t' 'NF>=4 && $1 !~ /^#/ {n++; if ($1 !~ /^[a-z][a-z0-9-]*$/ || $2 !~ /^[a-z_][a-z0-9_-]*[$]?$/ || $4 !~ /^(ALL|none|status|start|stop|restart|reload)(,(status|start|stop|restart|reload))*$/) bad=1} END {if (n!=4 || bad) exit 1}' "$ROOT/config/rbac/roles.tsv" || { echo "RBAC role registry must contain exactly four active roles"; failed=1; }
 grep -q 'lam_rbac_initialize()' "$ROOT/core/rbac.sh" || { echo "RBAC initialization function missing"; failed=1; }
 grep -q 'lam_rbac_health_check()' "$ROOT/core/rbac.sh" || { echo "RBAC health check missing"; failed=1; }
 grep -q 'lam_rbac_repair()' "$ROOT/core/rbac.sh" || { echo "RBAC repair function missing"; failed=1; }
@@ -51,6 +51,9 @@ grep -Fq 'if [[ -n "$registry_rows" ]]; then' "$ROOT/core/rbac.sh" || { echo "Em
 grep -Fq "printf '%%#%s ALL=(ALL:ALL) ALL" "$ROOT/core/rbac.sh" || { echo "Super-admin sudoers is not GID-bound" >&2; failed=1; }
 grep -Fq "printf '%%#%s ALL=(root) %s_CMDS" "$ROOT/core/rbac.sh" || { echo "Role sudoers is not GID-bound" >&2; failed=1; }
 grep -q 'lam_rbac_manifest_gid()' "$ROOT/core/rbac.sh" || { echo "Manifest GID resolver missing" >&2; failed=1; }
+grep -q 'lam_rbac_retired_role_group()' "$ROOT/core/rbac.sh" || { echo "Retired-role manifest compatibility missing" >&2; failed=1; }
+! grep -Eq '^(auditor|backup-operator)[[:space:]]' "$ROOT/config/rbac/roles.tsv" || { echo "Retired roles remain in active registry" >&2; failed=1; }
+grep -q 'Retired role group remains' "$ROOT/core/rbac.sh" || { echo "Retired-role health warning missing" >&2; failed=1; }
 
 grep -q -- '--readonly' "$ROOT/lam" || { echo "Read-only CLI mode missing" >&2; failed=1; }
 grep -q 'ACCESS CONTROL · READ-ONLY' "$ROOT/ui/screens.sh" || { echo "Read-only access menu missing" >&2; failed=1; }
