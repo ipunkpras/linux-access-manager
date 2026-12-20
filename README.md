@@ -1,4 +1,4 @@
-# Linux Access Manager (LAM) v2.7.2
+# Linux Access Manager (LAM) v2.7.4
 
 Standalone Bash TUI for on-demand Linux user/group/RBAC administration, service access management, audit, and system information.
 
@@ -12,7 +12,8 @@ LAM runs only when explicitly launched. `--readonly` exposes inspection screens 
 
 ## Lifecycle
 
-- Run: `sudo lam`\n- Read-only inspection mode: `sudo lam --readonly`
+- Run: `sudo lam`
+- Read-only inspection mode: `sudo lam --readonly`
 - Verify installation metadata: `sudo lam --check-installation`
 - Preview cleanup: `sudo lam --purge --dry-run`
 - Purge: `sudo lam --purge`
@@ -50,7 +51,7 @@ Test in a disposable VM or snapshot before production use. Cross-distribution in
 
 Startup is inspection-only: launching LAM does not create/migrate managed groups or regenerate sudoers. RBAC Initialization creates only missing, unowned role groups and records their GIDs; pre-existing groups are never silently adopted. For upgrades, use the explicit Adopt Existing Role Groups action after reviewing memberships (Super Admin members receive unrestricted sudo). Health Check reports drift and common external privileged groups. Repair recreates only groups recorded in the ownership manifest and refuses untracked groups or unexpected GID changes. Legacy group migration is intentionally manual.
 
-Role definitions are loaded from `config/rbac/roles.tsv`. The generated sudoers policy uses exact service-wrapper invocations for attached service/action pairs rather than wildcard helper arguments or direct unrestricted `systemctl` rules. Custom role definitions are privileged configuration changes and must be reviewed before deployment.
+The default role registry contains Super Admin, Administrator, Operator, and Read Only. Auditor and Backup Operator have been retired; existing groups/memberships are preserved during upgrade and flagged by Health Check for manual review. Role definitions are loaded from `config/rbac/roles.tsv`. The generated sudoers policy uses exact service-wrapper invocations for attached service/action pairs rather than wildcard helper arguments or direct unrestricted `systemctl` rules. Custom role definitions are privileged configuration changes and must be reviewed before deployment.
 
 
 ### Interactive list finder (2.5.4)

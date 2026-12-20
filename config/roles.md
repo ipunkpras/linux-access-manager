@@ -5,13 +5,11 @@ Role definitions are loaded from `config/rbac/roles.tsv`. The file is a root-own
 | Role | Managed group | Default LAM service permissions |
 |---|---|---|
 | Super Admin | `lam-dtc-super-admins` | Unrestricted sudo |
-| Administrator | `lam-dtc-admins` | Start/stop/restart/reload attached services |
+| Administrator | `lam-dtc-admins` | Status/start/stop/restart/reload attached services |
 | Operator | `lam-dtc-operators` | Status/restart attached services |
 | Read Only | `lam-dtc-readonly` | No sudo grant from LAM |
-| Auditor | `lam-dtc-auditors` | No sudo grant from LAM |
-| Backup Operator | `lam-dtc-backup-operators` | Status/restart attached services |
 
-## Config-driven role definitions
+## Retired roles\n\nThe `auditor` and `backup-operator` roles are no longer available in the default registry. Existing ownership-manifest records for these roles remain recognized during upgrade so RBAC validation and sudoers regeneration can complete safely. They are excluded from new initialization/adoption and receive no LAM sudoers grants. Existing Linux groups and memberships are deliberately preserved; Health Check warns about these retired groups. Review them and remove the groups manually only after confirming they are unused. RBAC Configuration Repair rewrites the manifest using active roles only, but does not delete retired Linux groups.\n\n## Config-driven role definitions
 
 The TSV registry has four tab-separated columns: role identifier, Linux group, description, and comma-separated service actions. Supported actions are `status`, `start`, `stop`, `restart`, and `reload`; `none` grants no LAM sudo commands. Only the `super-admin` role may use `ALL`. Role and group identifiers are strictly validated, and duplicate identifiers/groups are rejected.
 
@@ -33,4 +31,4 @@ LAM discovers running systemd user services only for local non-root accounts wit
 
 ## Security boundaries
 
-LAM-managed roles are not a complete OS security boundary. Review external sudoers files, sudo/wheel memberships, SSH keys, Linux capabilities, container runtime access, service credentials, cron/systemd permissions, and external identity grants independently. Read Only/Auditor mean no sudo grant from LAM; they do not enforce filesystem-wide read-only behavior.
+LAM-managed roles are not a complete OS security boundary. Review external sudoers files, sudo/wheel memberships, SSH keys, Linux capabilities, container runtime access, service credentials, cron/systemd permissions, and external identity grants independently. Read Only means no sudo grant from LAM; it does not enforce filesystem-wide read-only behavior.

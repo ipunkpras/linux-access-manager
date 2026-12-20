@@ -7,14 +7,13 @@ LAM is a local policy-management layer built on Linux groups and sudoers. It is 
 Default roles are declared in `config/rbac/roles.tsv`:
 
 - Super Admin: unrestricted sudo.
-- Administrator: start/stop/restart/reload for services explicitly attached to LAM.
+- Administrator: status/start/stop/restart/reload for services explicitly attached to LAM.
 - Operator: status/restart for services explicitly attached to LAM.
-- Read Only and Auditor: no sudo grant from LAM.
-- Backup Operator: status/restart for services explicitly attached to LAM.
+- Read Only: no sudo grant from LAM.
 
 The registry accepts only a fixed role/group identifier syntax and the fixed service action vocabulary. It does not accept arbitrary command strings. Custom roles are configuration changes and must be reviewed as privileged policy changes.
 
-## Initialization and repair
+## Retired roles\n\nThe `auditor` and `backup-operator` roles are removed from the default registry. Existing manifest entries are accepted for upgrade compatibility, but those roles are excluded from new initialization/adoption and no longer receive LAM sudoers grants after policy regeneration. Existing Linux groups and memberships are not automatically deleted. Health Check reports them as retired groups; review their members and remove them manually only when confirmed unused. RBAC repair drops their records from the active ownership manifest but leaves the Linux groups untouched.\n\n## Initialization and repair
 
 Initialization creates missing role groups only when none of the expected groups conflict, and records group name, GID, and role in `/etc/lam/rbac/managed-groups.tsv` (root-owned mode 0600). Existing untracked groups are treated as conflicts and are never silently adopted.
 
@@ -32,4 +31,4 @@ The root helper validates action verbs, scope, owner, unit syntax, exact registr
 
 RBAC Health Check validates manifest ownership/mode, managed group identities, sudoers syntax/ownership/mode, and service registry permissions. It also reports members of common external privileged groups such as `sudo` and `wheel`. This is a diagnostic, not a complete audit of every sudoers include, SSH key, Linux capability, container runtime permission, cron/systemd permission, credential, or external identity provider.
 
-Read Only and Auditor mean no sudo grant from LAM; they do not make filesystems globally read-only. Test on disposable VMs, inspect generated policy with `visudo -c`, and retain a recovery console before production rollout.
+Read Only means no sudo grant from LAM; it does not make filesystems globally read-only. Test on disposable VMs, inspect generated policy with `visudo -c`, and retain a recovery console before production rollout.

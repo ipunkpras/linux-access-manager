@@ -78,6 +78,15 @@ lam_rbac_metadata_paths_secure() {
   }
 }
 
+
+lam_rbac_retired_role_group() {
+  case "$1" in
+    auditor) printf '%s' 'lam-dtc-auditors' ;;
+    backup-operator) printf '%s' 'lam-dtc-backup-operators' ;;
+    *) return 1 ;;
+  esac
+}
+
 lam_rbac_manifest_structure_valid() {
   local group gid role expected
   awk -F '\t' '
@@ -86,7 +95,7 @@ lam_rbac_manifest_structure_valid() {
     END {if (NR == 0 || bad) exit 1}
   ' "$LAM_RBAC_MANIFEST" || { lam_error "RBAC ownership manifest is malformed or contains duplicate records."; return 1; }
   while read -r group gid role; do
-    expected=$(lam_role_group "$role") || { lam_error "Manifest contains an unknown role '$role'."; return 1; }
+    expected=$(lam_role_group "$role") || expected=$(lam_rbac_retired_role_group "$role") || { lam_error "Manifest contains an unknown role '$role'."; return 1; }
     [[ "$expected" == "$group" ]] || { lam_error "Manifest group/role mapping mismatch for '$group'."; return 1; }
   done < "$LAM_RBAC_MANIFEST"
 }
@@ -333,6 +342,15 @@ lam_rbac_health_check() {
     printf '[ OK ] Ownership manifest is root-owned mode 0600.\n'
     lam_rbac_manifest_structure_valid || status=1
   else printf '[FAIL] Ownership manifest is missing or has unsafe permissions.\n'; status=1; fi
+  if [[ -r "$LAM_RBAC_MANIFEST" && ! -L "$LAM_RBAC_MANIFEST" ]]; then
+    while IFS=$'\t' read -r managed_group gid managed_role; do
+      case "$managed_role" in
+        auditor|backup-operator)
+          printf '[WARN] Retired role group remains: %s (%s, GID %s); no longer grants LAM privileges. Review memberships and remove manually if unused.\n' "$managed_group" "$managed_role" "$gid"
+          ;;
+      esac
+    done < "$LAM_RBAC_MANIFEST"
+  fi
   while IFS=$'\t' read -r role group description actions; do
     gid=$(getent group "$group" | cut -d: -f3)
     record=$(lam_rbac_manifest_record "$group" 2>/dev/null || true)
@@ -341,7 +359,7 @@ lam_rbac_health_check() {
     elif [[ "$record" != "$gid"$'\t'"$role" ]]; then printf '[FAIL] Group ownership drift: %s\n' "$group"; status=1
     else printf '[ OK ] Role group: %s (%s)\n' "$group" "$role"; fi
   done < <(lam_rbac_roles)
-  if [[ -e "$LAM_SUDOERS" && ! -L "$LAM_SUDOERS" ]] &&
+  if [[ -f "$LAM_SUDOERS" && ! -L "$LAM_SUDOERS" ]] &&
      [[ "$(stat -c '%U:%G:%a' "$LAM_SUDOERS" 2>/dev/null)" == "root:root:440" ]] &&
      visudo -cf "$LAM_SUDOERS" >/dev/null 2>&1; then
     printf '[ OK ] Managed sudoers is root-owned, mode 0440 and valid.\n'
@@ -375,42 +393,153 @@ lam_rbac_health_check() {
   return "$status"
 }
 
+lam_rbac_repair_rollback() {
+  local backup_manifest="$1" backup_sudoers="$2" had_sudoers="$3"
+  local group restore_tmp failed=0
+  shift 3
+  local -a created_groups=("$@")
+
+  restore_tmp=$(mktemp "${LAM_RBAC_MANIFEST}.restore.XXXXXX") || failed=1
+  if (( failed == 0 )); then
+    if cp -p -- "$backup_manifest" "$restore_tmp" && mv -f -- "$restore_tmp" "$LAM_RBAC_MANIFEST"; then
+      :
+    else
+      rm -f -- "$restore_tmp"
+      failed=1
+    fi
+  fi
+
+  if [[ "$had_sudoers" == 1 ]]; then
+    restore_tmp=$(mktemp "${LAM_SUDOERS}.restore.XXXXXX") || failed=1
+    if (( failed == 0 )); then
+      if cp -p -- "$backup_sudoers" "$restore_tmp" && mv -f -- "$restore_tmp" "$LAM_SUDOERS"; then
+        :
+      else
+        rm -f -- "$restore_tmp"
+        failed=1
+      fi
+    fi
+  else
+    rm -f -- "$LAM_SUDOERS" || failed=1
+  fi
+
+  for group in "${created_groups[@]}"; do
+    groupdel "$group" 2>/dev/null || failed=1
+  done
+
+  if (( failed )); then
+    lam_error "RBAC repair rollback was incomplete. Inspect manifest, sudoers and newly created groups immediately."
+    return 1
+  fi
+  lam_warn "RBAC repair was rolled back; the previous manifest and sudoers policy were restored."
+  return 0
+}
+
 lam_rbac_repair() {
   local role group description actions record old_gid old_role gid tmp candidate
+  local backup_manifest backup_sudoers had_sudoers=0
+  local -a created=()
+
   lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; repair stopped."; return 1; }
   lam_rbac_metadata_paths_secure || return 1
-  [[ ! -L "$LAM_RBAC_MANIFEST" ]] || { lam_error "RBAC ownership manifest must not be a symlink."; return 1; }
+  [[ ! -L "$LAM_RBAC_MANIFEST" && ! -L "$LAM_SUDOERS" ]] || {
+    lam_error "RBAC manifest and sudoers paths must not be symlinks."; return 1;
+  }
   [[ -r "$LAM_RBAC_MANIFEST" && "$(stat -c '%U:%G:%a' "$LAM_RBAC_MANIFEST" 2>/dev/null)" == "root:root:600" ]] || {
     lam_error "Cannot repair without a secure ownership manifest."; return 1;
   }
   lam_rbac_manifest_structure_valid || return 1
-  tmp=$(mktemp "${LAM_RBAC_MANIFEST}.tmp.XXXXXX") || return 1
+
+  backup_manifest=$(mktemp "${LAM_RBAC_MANIFEST}.backup.XXXXXX") || return 1
+  cp -p -- "$LAM_RBAC_MANIFEST" "$backup_manifest" || { rm -f -- "$backup_manifest"; return 1; }
+  backup_sudoers=$(mktemp "${LAM_SUDOERS}.backup.XXXXXX") || { rm -f -- "$backup_manifest"; return 1; }
+  if [[ -e "$LAM_SUDOERS" ]]; then
+    [[ -f "$LAM_SUDOERS" ]] || { rm -f -- "$backup_manifest" "$backup_sudoers"; lam_error "Managed sudoers path is not a regular file."; return 1; }
+    cp -p -- "$LAM_SUDOERS" "$backup_sudoers" || { rm -f -- "$backup_manifest" "$backup_sudoers"; return 1; }
+    had_sudoers=1
+  fi
+
+  tmp=$(mktemp "${LAM_RBAC_MANIFEST}.tmp.XXXXXX") || { rm -f -- "$backup_manifest" "$backup_sudoers"; return 1; }
   while IFS=$'\t' read -r role group description actions; do
-    record=$(lam_rbac_manifest_record "$group") || { lam_error "Untracked group '$group'; refusing automatic adoption."; rm -f "$tmp"; return 1; }
+    record=$(lam_rbac_manifest_record "$group") || {
+      lam_error "Untracked group '$group'; refusing automatic adoption."
+      rm -f -- "$tmp" "$backup_manifest" "$backup_sudoers"
+      return 1
+    }
     IFS=$'\t' read -r old_gid old_role <<< "$record"
-    [[ "$old_role" == "$role" ]] || { lam_error "Role ownership mismatch for '$group'."; rm -f "$tmp"; return 1; }
+    [[ "$old_role" == "$role" ]] || {
+      lam_error "Role ownership mismatch for '$group'."
+      rm -f -- "$tmp" "$backup_manifest" "$backup_sudoers"
+      return 1
+    }
+
     if getent group "$group" >/dev/null 2>&1; then
       gid=$(getent group "$group" | cut -d: -f3)
       if [[ -n "$old_gid" && "$gid" != "$old_gid" ]]; then
         lam_error "Group '$group' exists with a GID that differs from its ownership manifest; refusing to adopt it."
-        rm -f "$tmp"; return 1
+        rm -f -- "$tmp" "$backup_manifest" "$backup_sudoers"
+        return 1
       fi
     else
-      groupadd "$group" || { rm -f "$tmp"; return 1; }
+      if ! groupadd "$group"; then
+        lam_error "Could not recreate missing managed group '$group'."
+        rm -f -- "$tmp"
+        lam_rbac_repair_rollback "$backup_manifest" "$backup_sudoers" "$had_sudoers" "${created[@]}" || true
+        rm -f -- "$backup_manifest" "$backup_sudoers"
+        return 1
+      fi
+      created+=("$group")
       gid=$(getent group "$group" | cut -d: -f3)
-      lam_audit "RBAC_GROUP_REPAIR" "$group" "SUCCESS" "recreated missing managed group; prior memberships cannot be reconstructed from the manifest"
+      if [[ ! "$gid" =~ ^[0-9]+$ ]]; then
+        lam_error "Could not resolve the GID of recreated group '$group'."
+        rm -f -- "$tmp"
+        lam_rbac_repair_rollback "$backup_manifest" "$backup_sudoers" "$had_sudoers" "${created[@]}" || true
+        rm -f -- "$backup_manifest" "$backup_sudoers"
+        return 1
+      fi
     fi
-    printf '%s\t%s\t%s\n' "$group" "$gid" "$role" >> "$tmp"
+    printf '%s\t%s\t%s\n' "$group" "$gid" "$role" >> "$tmp" || {
+      rm -f -- "$tmp"
+      lam_rbac_repair_rollback "$backup_manifest" "$backup_sudoers" "$had_sudoers" "${created[@]}" || true
+      rm -f -- "$backup_manifest" "$backup_sudoers"
+      return 1
+    }
   done < <(lam_rbac_roles)
-  candidate=$(lam_rbac_build_sudoers_candidate) || { rm -f "$tmp"; return 1; }
-  chown root:root "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$LAM_RBAC_MANIFEST" || {
-    rm -f "$tmp" "$candidate"; return 1;
+
+  chown root:root "$tmp" && chmod 0600 "$tmp" || {
+    rm -f -- "$tmp"
+    lam_rbac_repair_rollback "$backup_manifest" "$backup_sudoers" "$had_sudoers" "${created[@]}" || true
+    rm -f -- "$backup_manifest" "$backup_sudoers"
+    return 1
   }
-  lam_rbac_install_candidate "$candidate" || { rm -f "$candidate"; return 1; }
+
+  # Install the candidate manifest first: sudoers generation validates its GIDs
+  # against this exact manifest. Roll back both files and newly created groups
+  # if candidate generation or installation fails.
+  mv -f -- "$tmp" "$LAM_RBAC_MANIFEST" || {
+    rm -f -- "$tmp"
+    lam_rbac_repair_rollback "$backup_manifest" "$backup_sudoers" "$had_sudoers" "${created[@]}" || true
+    rm -f -- "$backup_manifest" "$backup_sudoers"
+    return 1
+  }
+
+  candidate=$(lam_rbac_build_sudoers_candidate) || {
+    lam_rbac_repair_rollback "$backup_manifest" "$backup_sudoers" "$had_sudoers" "${created[@]}" || true
+    rm -f -- "$backup_manifest" "$backup_sudoers"
+    return 1
+  }
+
+  lam_rbac_install_candidate "$candidate" || {
+    rm -f -- "$candidate"
+    lam_rbac_repair_rollback "$backup_manifest" "$backup_sudoers" "$had_sudoers" "${created[@]}" || true
+    rm -f -- "$backup_manifest" "$backup_sudoers"
+    return 1
+  }
+
+  rm -f -- "$backup_manifest" "$backup_sudoers"
   lam_audit "RBAC_REPAIR" "$LAM_RBAC_MANIFEST" "SUCCESS" "reconciled owned groups and sudoers"
   lam_success "RBAC repair completed. Existing group memberships were preserved; recreated groups are empty."
 }
-
 lam_service_discover() {
   [[ -x "$LAM_SERVICE_HELPER" ]] || { lam_warn "Service helper is not installed."; return 1; }
   printf '%s\n' "[SYSTEM SERVICES]"

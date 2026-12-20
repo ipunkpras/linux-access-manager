@@ -26,7 +26,7 @@ grep -q 'USER DELETION REVIEW' "$ROOT/core/user.sh" || { echo "User deletion rev
 grep -q 'ROLE ASSIGNMENT REVIEW' "$ROOT/core/rbac.sh" || { echo "Role assignment review missing"; failed=1; }
 
 [[ -f "$ROOT/config/rbac/roles.tsv" ]] || { echo "Declarative RBAC role registry missing"; failed=1; }
-awk -F '\t' 'NF>=4 && $1 !~ /^#/ {n++; if ($1 !~ /^[a-z][a-z0-9-]*$/ || $2 !~ /^[a-z_][a-z0-9_-]*[$]?$/ || $4 !~ /^(ALL|none|status|start|stop|restart|reload)(,(status|start|stop|restart|reload))*$/) bad=1} END {if (n<6 || bad) exit 1}' "$ROOT/config/rbac/roles.tsv" || { echo "RBAC role registry validation failed"; failed=1; }
+awk -F '\t' 'NF>=4 && $1 !~ /^#/ {n++; if ($1 !~ /^[a-z][a-z0-9-]*$/ || $2 !~ /^[a-z_][a-z0-9_-]*[$]?$/ || $4 !~ /^(ALL|none|status|start|stop|restart|reload)(,(status|start|stop|restart|reload))*$/) bad=1} END {if (n!=4 || bad) exit 1}' "$ROOT/config/rbac/roles.tsv" || { echo "RBAC role registry must contain exactly four active roles"; failed=1; }
 grep -q 'lam_rbac_initialize()' "$ROOT/core/rbac.sh" || { echo "RBAC initialization function missing"; failed=1; }
 grep -q 'lam_rbac_health_check()' "$ROOT/core/rbac.sh" || { echo "RBAC health check missing"; failed=1; }
 grep -q 'lam_rbac_repair()' "$ROOT/core/rbac.sh" || { echo "RBAC repair function missing"; failed=1; }
@@ -51,11 +51,22 @@ grep -Fq 'if [[ -n "$registry_rows" ]]; then' "$ROOT/core/rbac.sh" || { echo "Em
 grep -Fq "printf '%%#%s ALL=(ALL:ALL) ALL" "$ROOT/core/rbac.sh" || { echo "Super-admin sudoers is not GID-bound" >&2; failed=1; }
 grep -Fq "printf '%%#%s ALL=(root) %s_CMDS" "$ROOT/core/rbac.sh" || { echo "Role sudoers is not GID-bound" >&2; failed=1; }
 grep -q 'lam_rbac_manifest_gid()' "$ROOT/core/rbac.sh" || { echo "Manifest GID resolver missing" >&2; failed=1; }
+grep -q 'lam_rbac_retired_role_group()' "$ROOT/core/rbac.sh" || { echo "Retired-role manifest compatibility missing" >&2; failed=1; }
+! grep -Eq '^(auditor|backup-operator)[[:space:]]' "$ROOT/config/rbac/roles.tsv" || { echo "Retired roles remain in active registry" >&2; failed=1; }
+grep -q 'Retired role group remains' "$ROOT/core/rbac.sh" || { echo "Retired-role health warning missing" >&2; failed=1; }
 
 grep -q -- '--readonly' "$ROOT/lam" || { echo "Read-only CLI mode missing" >&2; failed=1; }
 grep -q 'ACCESS CONTROL · READ-ONLY' "$ROOT/ui/screens.sh" || { echo "Read-only access menu missing" >&2; failed=1; }
 grep -q 'Mutations disabled' "$ROOT/ui/theme.sh" || { echo "Read-only UI indicator missing" >&2; failed=1; }
 
+grep -q 'read_registry()' "$ROOT/helpers/lam-service" || { echo "Read-only registry reader missing" >&2; failed=1; }
+grep -q '^list)$' "$ROOT/helpers/lam-service" || { echo "Attached-service list action missing" >&2; failed=1; }
+if sed -n '/^list)$/,/^[[:space:]]*;;/p' "$ROOT/helpers/lam-service" | grep -q 'secure_registry'; then echo "Attached-service list must not initialize registry" >&2; failed=1; fi
+grep -q 'lam_rbac_repair_rollback()' "$ROOT/core/rbac.sh" || { echo "RBAC repair rollback helper missing" >&2; failed=1; }
+grep -q 'RBAC repair was rolled back' "$ROOT/core/rbac.sh" || { echo "RBAC repair rollback status missing" >&2; failed=1; }
+awk '/^lam_rbac_repair[(][)]/ {inside=1} inside && index($0, "mv -f -- \"$tmp\" \"$LAM_RBAC_MANIFEST\"") {manifest=NR} inside && index($0, "candidate=$(lam_rbac_build_sudoers_candidate)") {candidate=NR} inside && /^lam_service_discover[(][)]/ {inside=0} END {exit !(manifest && candidate && manifest < candidate)}' "$ROOT/core/rbac.sh" || { echo "RBAC repair must install manifest before sudoers generation" >&2; failed=1; }
+grep -q '^administrator[[:space:]].*[[:space:]]status,start,stop,restart,reload$' "$ROOT/config/rbac/roles.tsv" || { echo "Administrator status permission missing" >&2; failed=1; }
+grep -q 'LAM_READONLY.*!= 1' "$ROOT/core/user.sh" || { echo "Read-only review audit-write guard missing" >&2; failed=1; }
+
 if (( failed )); then exit 1; fi
 echo "All Bash syntax and lifecycle checks passed."
-grep -q 'LAM_READONLY.*!= 1' "$ROOT/core/user.sh" || { echo "Read-only review audit-write guard missing" >&2; failed=1; }

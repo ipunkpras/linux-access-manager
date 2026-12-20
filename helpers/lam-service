@@ -24,6 +24,15 @@ secure_registry(){
   chown root:root "$REGISTRY"; chmod 0600 "$REGISTRY"
  fi
 }
+
+read_registry(){
+ [[ ! -L /etc/lam && ! -L "$REGISTRY" ]] || die "registry path must not be a symlink"
+ if [[ ! -e /etc/lam ]]; then return 0; fi
+ [[ -d /etc/lam && "$(stat -c '%U:%G:%a' /etc/lam)" == "root:root:755" ]] || die "registry parent ownership/mode is unsafe"
+ if [[ ! -e "$REGISTRY" ]]; then return 0; fi
+ [[ -f "$REGISTRY" && "$(stat -c '%U:%G:%a' "$REGISTRY")" == "root:root:600" ]] || die "registry ownership/mode is unsafe"
+ cat -- "$REGISTRY"
+}
 attached(){
  [[ -r "$REGISTRY" ]] && awk -F '\t' -v s="$1" -v o="$2" -v n="$3" 'NF==2 && s=="user" && $1==o && $2==n {ok=1} NF==3 && $1==s && $2==o && $3==n {ok=1} END{exit !ok}' "$REGISTRY"
 }
@@ -62,8 +71,7 @@ detach)
  chown root:root "$tmp"; chmod 0600 "$tmp"; mv -f "$tmp" "$REGISTRY"
  ;;
 list)
- secure_registry
- awk -F '\t' 'NF==2 {print "user\t"$1"\t"$2;next} NF==3 {print $1"\t"$2"\t"$3}' "$REGISTRY"
+ read_registry | awk -F '\t' 'NF==2 {print "user\t"$1"\t"$2;next} NF==3 {print $1"\t"$2"\t"$3}'
  ;;
 status|start|stop|restart|reload)
  [[ $# == 4 ]] || die "ACTION SCOPE OWNER UNIT"
