@@ -12,7 +12,8 @@ LAM runs only when explicitly launched. `--readonly` exposes inspection screens 
 
 ## Lifecycle
 
-- Run: `sudo lam`\n- Read-only inspection mode: `sudo lam --readonly`
+- Run: `sudo lam`
+- Read-only inspection mode: `sudo lam --readonly`
 - Verify installation metadata: `sudo lam --check-installation`
 - Preview cleanup: `sudo lam --purge --dry-run`
 - Purge: `sudo lam --purge`
