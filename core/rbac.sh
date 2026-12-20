@@ -78,6 +78,15 @@ lam_rbac_metadata_paths_secure() {
   }
 }
 
+
+lam_rbac_retired_role_group() {
+  case "$1" in
+    auditor) printf '%s' 'lam-dtc-auditors' ;;
+    backup-operator) printf '%s' 'lam-dtc-backup-operators' ;;
+    *) return 1 ;;
+  esac
+}
+
 lam_rbac_manifest_structure_valid() {
   local group gid role expected
   awk -F '\t' '
@@ -86,7 +95,7 @@ lam_rbac_manifest_structure_valid() {
     END {if (NR == 0 || bad) exit 1}
   ' "$LAM_RBAC_MANIFEST" || { lam_error "RBAC ownership manifest is malformed or contains duplicate records."; return 1; }
   while read -r group gid role; do
-    expected=$(lam_role_group "$role") || { lam_error "Manifest contains an unknown role '$role'."; return 1; }
+    expected=$(lam_role_group "$role") || expected=$(lam_rbac_retired_role_group "$role") || { lam_error "Manifest contains an unknown role '$role'."; return 1; }
     [[ "$expected" == "$group" ]] || { lam_error "Manifest group/role mapping mismatch for '$group'."; return 1; }
   done < "$LAM_RBAC_MANIFEST"
 }
@@ -341,6 +350,230 @@ lam_rbac_health_check() {
     elif [[ "$record" != "$gid"$'\t'"$role" ]]; then printf '[FAIL] Group ownership drift: %s\n' "$group"; status=1
     else printf '[ OK ] Role group: %s (%s)\n' "$group" "$role"; fi
   done < <(lam_rbac_roles)
+  if [[ -r "$LAM_RBAC_MANIFEST" && ! -L "$LAM_RBAC_MANIFEST" ]]; then
+    while IFS=
+     [[ "$(stat -c '%U:%G:%a' "$LAM_SUDOERS" 2>/dev/null)" == "root:root:440" ]] &&
+     visudo -cf "$LAM_SUDOERS" >/dev/null 2>&1; then
+    printf '[ OK ] Managed sudoers is root-owned, mode 0440 and valid.\n'
+  else printf '[FAIL] Managed sudoers is missing or has unsafe ownership, mode, or syntax.\n'; status=1; fi
+  if [[ -e /etc/lam/services.tsv ]]; then
+    if [[ -f /etc/lam/services.tsv && ! -L /etc/lam/services.tsv && "$(stat -c '%U:%G:%a' /etc/lam/services.tsv 2>/dev/null)" == "root:root:600" ]]; then
+      printf '[ OK ] Service registry is root-owned mode 0600.\n'
+    else printf '[FAIL] Service registry permissions/ownership are unsafe.\n'; status=1; fi
+  else printf '[WARN] Service registry has not been created yet.\n'; fi
+  while IFS=: read -r username _ _ _ _ _ _; do
+    role_count=0
+    for managed_group in $(lam_managed_groups); do
+      id -nG "$username" 2>/dev/null | tr ' ' '\n' | grep -Fxq "$managed_group" && ((role_count+=1)) || true
+    done
+    if (( role_count > 1 )); then
+      printf '[FAIL] User %s belongs to %d LAM role groups; reconcile the role assignment.\n' "$username" "$role_count"
+      status=1
+    fi
+  done < <(getent passwd)
+  for helper in "$LAM_SERVICE_HELPER" "$LAM_SERVICE_ADMIN_HELPER" "$LAM_SERVICE_OPERATOR_HELPER"; do
+    if [[ -f "$helper" && ! -L "$helper" && "$(stat -c '%U:%G:%a' "$helper" 2>/dev/null)" == "root:root:755" ]]; then
+      printf '[ OK ] Root-owned service helper: %s\n' "$helper"
+    else printf '[FAIL] Missing or unsafe service helper: %s\n' "$helper"; status=1; fi
+  done
+  for sudo_group in sudo wheel; do
+    members=$(getent group "$sudo_group" | awk -F: '{print $4}')
+    [[ -z "$members" ]] || printf '[WARN] External privileged group %s has members: %s\n' "$sudo_group" "$members"
+  done
+  if (( status == 0 )); then printf '\nResult: PASS (LAM-managed state is internally consistent).\n'
+  else printf '\nResult: FAIL (review findings before assigning roles).\n'; fi
+  return "$status"
+}
+
+lam_rbac_repair() {
+  local role group description actions record old_gid old_role gid tmp candidate
+  lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; repair stopped."; return 1; }
+  lam_rbac_metadata_paths_secure || return 1
+  [[ ! -L "$LAM_RBAC_MANIFEST" ]] || { lam_error "RBAC ownership manifest must not be a symlink."; return 1; }
+  [[ -r "$LAM_RBAC_MANIFEST" && "$(stat -c '%U:%G:%a' "$LAM_RBAC_MANIFEST" 2>/dev/null)" == "root:root:600" ]] || {
+    lam_error "Cannot repair without a secure ownership manifest."; return 1;
+  }
+  lam_rbac_manifest_structure_valid || return 1
+  tmp=$(mktemp "${LAM_RBAC_MANIFEST}.tmp.XXXXXX") || return 1
+  while IFS=$'\t' read -r role group description actions; do
+    record=$(lam_rbac_manifest_record "$group") || { lam_error "Untracked group '$group'; refusing automatic adoption."; rm -f "$tmp"; return 1; }
+    IFS=$'\t' read -r old_gid old_role <<< "$record"
+    [[ "$old_role" == "$role" ]] || { lam_error "Role ownership mismatch for '$group'."; rm -f "$tmp"; return 1; }
+    if getent group "$group" >/dev/null 2>&1; then
+      gid=$(getent group "$group" | cut -d: -f3)
+      if [[ -n "$old_gid" && "$gid" != "$old_gid" ]]; then
+        lam_error "Group '$group' exists with a GID that differs from its ownership manifest; refusing to adopt it."
+        rm -f "$tmp"; return 1
+      fi
+    else
+      groupadd "$group" || { rm -f "$tmp"; return 1; }
+      gid=$(getent group "$group" | cut -d: -f3)
+      lam_audit "RBAC_GROUP_REPAIR" "$group" "SUCCESS" "recreated missing managed group; prior memberships cannot be reconstructed from the manifest"
+    fi
+    printf '%s\t%s\t%s\n' "$group" "$gid" "$role" >> "$tmp"
+  done < <(lam_rbac_roles)
+  candidate=$(lam_rbac_build_sudoers_candidate) || { rm -f "$tmp"; return 1; }
+  chown root:root "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$LAM_RBAC_MANIFEST" || {
+    rm -f "$tmp" "$candidate"; return 1;
+  }
+  lam_rbac_install_candidate "$candidate" || { rm -f "$candidate"; return 1; }
+  lam_audit "RBAC_REPAIR" "$LAM_RBAC_MANIFEST" "SUCCESS" "reconciled owned groups and sudoers"
+  lam_success "RBAC repair completed. Existing group memberships were preserved; recreated groups are empty."
+}
+
+lam_service_discover() {
+  [[ -x "$LAM_SERVICE_HELPER" ]] || { lam_warn "Service helper is not installed."; return 1; }
+  printf '%s\n' "[SYSTEM SERVICES]"
+  "$LAM_SERVICE_HELPER" discover-system
+  printf '%s\n' "[USER SERVICES]"
+  "$LAM_SERVICE_HELPER" discover-user
+}
+
+lam_service_select() {
+  local mode="$1" input query="" row scope owner unit active sub desc display unitrow
+  local -a rows=() filtered=()
+  if [[ "$mode" == attach ]]; then
+    while IFS= read -r row; do [[ -n "$row" ]] && rows+=("$row"); done < <({ "$LAM_SERVICE_HELPER" discover-system; "$LAM_SERVICE_HELPER" discover-user || true; })
+  else
+    while IFS= read -r row; do [[ -n "$row" ]] && rows+=("$row"); done < <("$LAM_SERVICE_HELPER" list)
+  fi
+  (("${#rows[@]}" > 0)) || { lam_warn "No services available for this operation."; return 1; }
+  while true; do
+    filtered=()
+    display=$(printf '%-5s %-8s %-16s %-38s %s\n' "NO." "SCOPE" "OWNER" "SERVICE" "STATUS")
+    display+=$'\n------------------------------------------------------------------------------------------------'
+    for row in "${rows[@]}"; do
+      IFS=$'\t' read -r scope owner unit active sub desc <<< "$row"
+      if [[ "$mode" == attach ]]; then [[ -z "$query" || "${scope,,} ${owner,,} ${unit,,} ${desc,,}" == *"${query,,}"* ]] || continue
+      else [[ -z "$query" || "${row,,}" == *"${query,,}"* ]] || continue; fi
+      filtered+=("$row")
+      if [[ "$mode" == attach ]]; then display+=$(printf '\n%-5s %-8s %-16s %-38s %s' "${#filtered[@]}" "$scope" "$owner" "$unit" "$active/$sub")
+      else display+=$(printf '\n%-5s %-8s %-16s %s' "${#filtered[@]}" "$scope" "$owner" "$unit"); fi
+    done
+    ui_clear; ui_header
+    printf '\n  %s%s%s\n' "$UI_BOLD" "$([[ $mode == attach ]] && printf 'DISCOVERED RUNNING SERVICES' || printf 'ATTACHED SERVICES')" "$UI_RESET"
+    printf '%s\n' "$display"
+    printf '\n  %s%s%d matching service(s)%s\n\n' "$UI_DIM" "$UI_MUTED" "${#filtered[@]}" "$UI_RESET"
+    read -r -p "Search or select (number/service; :q=cancel): " input || return 1
+    case "$input" in :q|:Q|:back|:BACK|:cancel|:CANCEL) return 1 ;; esac
+    if [[ -z "$input" ]]; then query=""; continue; fi
+    row=""
+    if [[ "$input" =~ ^[0-9]+$ ]] && ((input >= 1 && input <= ${#filtered[@]})); then row="${filtered[$((input-1))]}"
+    else
+      for unitrow in "${filtered[@]}"; do
+        IFS=$'\t' read -r scope owner unit active sub desc <<< "$unitrow"
+        if [[ "${unit,,}" == "${input,,}" ]]; then row="$unitrow"; break; fi
+      done
+      if [[ -z "$row" ]]; then query="$input"; continue; fi
+    fi
+    IFS=$'\t' read -r scope owner unit active sub desc <<< "$row"
+    printf '\n%s\n' "$([[ $mode == attach ]] && printf 'SERVICE ATTACHMENT REVIEW' || printf 'SERVICE DETACHMENT REVIEW')"
+    printf '%s\n' '----------------------------------------------'
+    printf '  Scope   : %s\n  Owner   : %s\n  Service : %s\n' "$scope" "$owner" "$unit"
+    [[ "$mode" == attach ]] && printf '  Status  : %s/%s\n' "$active" "$sub"
+    lam_confirm "$([[ $mode == attach ]] && printf 'Attach this service?' || printf 'Detach this service from LAM policy?')" || return 0
+    if [[ "$mode" == attach ]]; then
+      "$LAM_SERVICE_HELPER" attach "$scope" "$owner" "$unit" || return 1
+      if ! lam_generate_sudoers; then "$LAM_SERVICE_HELPER" detach "$scope" "$owner" "$unit" || true; return 1; fi
+      lam_audit "SERVICE_ATTACH" "$scope/$owner/$unit" "SUCCESS"; lam_success "Attached $unit."
+    else
+      "$LAM_SERVICE_HELPER" detach "$scope" "$owner" "$unit" || return 1
+      lam_generate_sudoers || return 1
+      lam_audit "SERVICE_DETACH" "$scope/$owner/$unit" "SUCCESS"; lam_success "Detached $unit."
+    fi
+    return 0
+  done
+}
+lam_service_attach() { lam_service_select attach; }
+lam_service_detach() { lam_service_select detach; }
+lam_service_list() {
+  printf '%s\n' "Attached services (SCOPE / OWNER / UNIT):"
+  "$LAM_SERVICE_HELPER" list | awk -F '\t' '{printf "%-8s %-16s %s\n",$1,$2,$3}'
+}
+
+lam_assign_role() {
+  local username="$1" role="$2" group candidate old_group
+  local -a old_roles=()
+  lam_rbac_roles >/dev/null || { lam_error "Invalid role registry; assignment stopped."; return 1; }
+  lam_user_exists "$username" || { lam_warn "User does not exist."; return 1; }
+  group=$(lam_role_group "$role") || { lam_warn "Unknown role."; return 1; }
+  [[ "$username" != root || "$role" == super-admin ]] || { lam_warn "Refusing to downgrade root."; return 1; }
+  lam_rbac_validate_manifest || { lam_warn "Initialize or repair RBAC before assigning roles."; return 1; }
+  while IFS= read -r old_group; do
+    if id -nG "$username" 2>/dev/null | tr ' ' '\n' | grep -Fxq "$old_group"; then old_roles+=("$old_group"); fi
+  done < <(lam_managed_groups)
+  candidate=$(lam_rbac_build_sudoers_candidate) || { lam_warn "Role assignment cancelled: candidate sudoers policy failed validation."; return 1; }
+  if ! lam_remove_managed_roles "$username" || ! usermod -aG "$group" "$username"; then
+    lam_warn "Role update failed; restoring previous LAM role memberships."
+    lam_remove_managed_roles "$username" || true
+    for old_group in "${old_roles[@]}"; do usermod -aG "$old_group" "$username" || lam_error "Rollback failed for group $old_group"; done
+    rm -f -- "$candidate"
+    lam_audit "ROLE_ASSIGNMENT" "$username" "FAILED" "membership update failed; rollback attempted"
+    return 1
+  fi
+  if ! lam_rbac_install_candidate "$candidate"; then
+    lam_warn "Sudoers installation failed; restoring previous role memberships."
+    lam_remove_managed_roles "$username" || true
+    for old_group in "${old_roles[@]}"; do usermod -aG "$old_group" "$username" || lam_error "Rollback failed for group $old_group"; done
+    rm -f -- "$candidate"
+    lam_audit "ROLE_ASSIGNMENT" "$username" "FAILED" "policy install failed; rollback attempted"
+    return 1
+  fi
+  lam_audit "ROLE_ASSIGNMENT" "$username" "SUCCESS" "role=$role group=$group"
+  lam_success "Role '$role' assigned to '$username'. User must start a new login session."
+  case "$role" in
+    readonly|auditor) lam_warn "This role receives no sudo grant from LAM; it does not make the filesystem globally read-only." ;;
+    *) lam_warn "LAM-managed privileges do not override external sudoers, privileged groups, capabilities or container-daemon access." ;;
+  esac
+}
+
+lam_role_status() {
+  local role group description actions
+  printf '%s\n' "LAM role definitions:"
+  while IFS=$'\t' read -r role group description actions; do
+    printf '  %-18s %-30s %s\n' "$role" "$group" "$actions"
+  done < <(lam_rbac_roles)
+  printf '\n%s\n' "Managed role groups:"
+  while IFS= read -r group; do getent group "$group" || printf '  MISSING: %s\n' "$group"; done < <(lam_managed_groups)
+  printf '\n%s\n' "Managed sudoers file:"
+  if [[ -r "$LAM_SUDOERS" ]]; then cat "$LAM_SUDOERS"; else printf 'Not installed.\n'; fi
+}
+
+lam_role_menu() {
+  local username choice role group description actions current_roles="" managed_group
+  local -a options=() roles=()
+  lam_select_user "Username to assign a role" || { lam_info "Role assignment cancelled."; return 0; }
+  username="$SELECTED_USER"
+  while IFS=$'\t' read -r role group description actions; do
+    roles+=("$role")
+    options+=("$role - $description")
+  done < <(lam_rbac_roles)
+  ui_menu "ASSIGN ROLE: $username" "${options[@]}" || return
+  choice=$UI_RESULT
+  (( choice >= 0 && choice < ${#roles[@]} )) || return 0
+  role="${roles[$choice]}"
+  while IFS= read -r managed_group; do
+    if id -nG "$username" 2>/dev/null | tr ' ' '\n' | grep -Fxq "$managed_group"; then current_roles+="$managed_group "; fi
+  done < <(lam_managed_groups)
+  printf '\n%s\n' "ROLE ASSIGNMENT REVIEW"
+  printf '%s\n' '----------------------------------------------'
+  printf '  Username        : %s\n' "$username"
+  printf '  Current LAM role: %s\n' "${current_roles:-None}"
+  printf '  New role        : %s\n' "$role"
+  printf '  Permission      : %s\n' "$(lam_role_description "$role")"
+  printf '\nExpected changes: replace existing LAM-managed role membership with the selected role.\n'
+  lam_warn "External sudoers rules, sudo/wheel groups, capabilities and container-daemon privileges are not changed."
+  lam_confirm "Apply role '$role' to '$username'?" || { lam_info "Role assignment cancelled."; return 0; }
+  lam_assign_role "$username" "$role"
+}
+\t' read -r managed_group gid role; do
+      case "$role" in
+        auditor|backup-operator)
+          printf '[WARN] Retired role group remains: %s (%s, GID %s); no longer grants LAM privileges. Review memberships and remove manually if unused.\\n' "$managed_group" "$role" "$gid"
+          ;;
+      esac
+    done < "$LAM_RBAC_MANIFEST"
+  fi
   if [[ -e "$LAM_SUDOERS" && ! -L "$LAM_SUDOERS" ]] &&
      [[ "$(stat -c '%U:%G:%a' "$LAM_SUDOERS" 2>/dev/null)" == "root:root:440" ]] &&
      visudo -cf "$LAM_SUDOERS" >/dev/null 2>&1; then
