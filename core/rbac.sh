@@ -685,36 +685,3 @@ lam_role_menu() {
   lam_confirm "Apply role '$role' to '$username'?" || { lam_info "Role assignment cancelled."; return 0; }
   lam_assign_role "$username" "$role"
 }
-  if [[ -e "$LAM_SUDOERS" && ! -L "$LAM_SUDOERS" ]] &&
-     [[ "$(stat -c '%U:%G:%a' "$LAM_SUDOERS" 2>/dev/null)" == "root:root:440" ]] &&
-     visudo -cf "$LAM_SUDOERS" >/dev/null 2>&1; then
-    printf '[ OK ] Managed sudoers is root-owned, mode 0440 and valid.\n'
-  else printf '[FAIL] Managed sudoers is missing or has unsafe ownership, mode, or syntax.\n'; status=1; fi
-  if [[ -e /etc/lam/services.tsv ]]; then
-    if [[ -f /etc/lam/services.tsv && ! -L /etc/lam/services.tsv && "$(stat -c '%U:%G:%a' /etc/lam/services.tsv 2>/dev/null)" == "root:root:600" ]]; then
-      printf '[ OK ] Service registry is root-owned mode 0600.\n'
-    else printf '[FAIL] Service registry permissions/ownership are unsafe.\n'; status=1; fi
-  else printf '[WARN] Service registry has not been created yet.\n'; fi
-  while IFS=: read -r username _ _ _ _ _ _; do
-    role_count=0
-    for managed_group in $(lam_managed_groups); do
-      id -nG "$username" 2>/dev/null | tr ' ' '\n' | grep -Fxq "$managed_group" && ((role_count+=1)) || true
-    done
-    if (( role_count > 1 )); then
-      printf '[FAIL] User %s belongs to %d LAM role groups; reconcile the role assignment.\n' "$username" "$role_count"
-      status=1
-    fi
-  done < <(getent passwd)
-  for helper in "$LAM_SERVICE_HELPER" "$LAM_SERVICE_ADMIN_HELPER" "$LAM_SERVICE_OPERATOR_HELPER"; do
-    if [[ -f "$helper" && ! -L "$helper" && "$(stat -c '%U:%G:%a' "$helper" 2>/dev/null)" == "root:root:755" ]]; then
-      printf '[ OK ] Root-owned service helper: %s\n' "$helper"
-    else printf '[FAIL] Missing or unsafe service helper: %s\n' "$helper"; status=1; fi
-  done
-  for sudo_group in sudo wheel; do
-    members=$(getent group "$sudo_group" | awk -F: '{print $4}')
-    [[ -z "$members" ]] || printf '[WARN] External privileged group %s has members: %s\n' "$sudo_group" "$members"
-  done
-  if (( status == 0 )); then printf '\nResult: PASS (LAM-managed state is internally consistent).\n'
-  else printf '\nResult: FAIL (review findings before assigning roles).\n'; fi
-  return "$status"
-}
