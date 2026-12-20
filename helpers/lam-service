@@ -28,7 +28,7 @@ secure_registry(){
 read_registry(){
  [[ ! -L /etc/lam && ! -L "$REGISTRY" ]] || die "registry path must not be a symlink"
  if [[ ! -e /etc/lam ]]; then return 0; fi
- [[ -d /etc/lam ]] || die "registry parent path is not a directory"
+ [[ -d /etc/lam && "$(stat -c '%U:%G:%a' /etc/lam)" == "root:root:755" ]] || die "registry parent ownership/mode is unsafe"
  if [[ ! -e "$REGISTRY" ]]; then return 0; fi
  [[ -f "$REGISTRY" && "$(stat -c '%U:%G:%a' "$REGISTRY")" == "root:root:600" ]] || die "registry ownership/mode is unsafe"
  cat -- "$REGISTRY"
